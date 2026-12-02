@@ -52,6 +52,13 @@ export function publicPages(template) {
         });
 
         if (filename === 'index.html') {
+          const creations = $(`<section id="creations" class="section container" aria-labelledby="creations-title">
+            <div class="section-head"><h2 id="creations-title">Nos créations pâtissières</h2></div>
+            <div class="catalog-shell"><p>Les photos de nos gâteaux et pâtisseries seront ajoutées prochainement.</p></div>
+          </section>`);
+          $('#accueil').after(creations);
+          $('.hero-buttons').prepend('<a class="btn btn-outline btn-large" href="/#creations">Nos créations</a>');
+
           const featured = $('<section class="section container home-programmes"><div class="section-head"><div><p class="eyebrow">LES FORMATIONS</p><h2>Trois modules pour apprendre la pâtisserie</h2></div><a class="btn btn-outline" href="/formations.html">Voir le catalogue →</a></div><div class="course-grid"></div></section>');
           for (const course of publishedPrograms) {
             const card = $('<article class="course-card"><img loading="lazy" width="600" height="400"><div class="course-body"><p class="course-meta"></p><h3><a></a></h3><p class="programme-intro"></p><div class="programme-actions"><a class="btn btn-outline programme-link">Voir le programme</a><button class="btn btn-dark" type="button" data-open-auth="signup">M’inscrire à cette formation</button></div></div></article>');
@@ -67,6 +74,7 @@ export function publicPages(template) {
           $('.benefits').after(featured);
           featured.after('<section class="home-path"><div class="container"><div><p class="eyebrow">VOTRE PARCOURS</p><h2>De votre premier cours à votre première création</h2></div><ol><li><strong>Choisissez votre module</strong><p>Consultez le programme et choisissez la spécialité qui vous intéresse.</p></li><li><strong>Créez votre espace étudiant</strong><p>Retrouvez les étapes d’inscription et les modalités de paiement.</p></li><li><strong>Pratiquez à votre rythme</strong><p>Après activation de votre accès, retrouvez les leçons dans votre espace.</p></li></ol><a class="btn btn-dark" href="/inscription.html">Consulter les étapes d’inscription →</a></div></section>');
         }
+        $('#main-nav').prepend('<a href="/#creations">Nos créations</a>');
         $('body').attr('data-public-page', filename);
         if (page.preview) $('head').append('<meta name="robots" content="noindex,nofollow">');
         if (page.title) {
