@@ -27,9 +27,64 @@ export function verifyPlayback(token) {
   if(!payload.uid || !payload.courseId || !payload.lessonId || !payload.path || !Number.isFinite(payload.exp) || payload.exp<=Date.now()) throw new Error('Session vidéo expirée');
   return payload;
 }
-export async function authorizePlayback(s,payload) {
-  const [user,enrollment,lesson]=await Promise.all([s.auth.getUser(payload.uid),s.db.doc(`enrollments/${payload.uid}_${payload.courseId}`).get(),s.db.doc(`courses/${payload.courseId}/lessons/${payload.lessonId}`).get()]);
-  if(user.disabled || (user.tokensValidAfterTime && payload.iat<Date.parse(user.tokensValidAfterTime)) || (user.customClaims?.admin!==true && enrollment.data()?.status!=='approved') || lesson.data()?.videoPath!==payload.path) throw new Error('Accès vidéo suspendu');
+export class PlaybackAccessError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export async function getPlaybackPath(db, { uid, courseId, lessonId, legacyAdmin }, now = Date.now()) {
+  const model = process.env.FIRESTORE_ACCESS_MODEL || 'legacy';
+  const enrollmentRef = db.doc(`enrollments/${uid}_${courseId}`);
+  const lessonRef = db.doc(`courses/${courseId}/lessons/${lessonId}`);
+  let path;
+
+  if (model === 'legacy') {
+    const [enrollment, lesson] = await Promise.all([enrollmentRef.get(), lessonRef.get()]);
+    if (!legacyAdmin && enrollment.data()?.status !== 'approved') {
+      throw new PlaybackAccessError(403, 'Cette formation ne fait pas partie de vos accès actifs.');
+    }
+    path = lesson.data()?.videoPath;
+  } else if (model === 'advanced') {
+    if (process.env.VIDEO_STORAGE !== 'local') throw new Error('Le modèle avancé requiert le stockage HLS local.');
+    const [profile, admin, enrollment, course, lesson] = await db.getAll(
+      db.doc(`users/${uid}`), db.doc(`admins/${uid}`), enrollmentRef, db.doc(`courses/${courseId}`), lessonRef
+    );
+    const access = enrollment.data();
+    const expiry = access?.expiresAt;
+    const unexpired = expiry == null || (typeof expiry.toMillis === 'function' && expiry.toMillis() > now);
+    const eligible = access?.userId === uid && access.courseId === courseId && access.status === 'active' && unexpired;
+    if (profile.data()?.status !== 'active' || course.data()?.status !== 'published' || (!admin.exists && !eligible)) {
+      throw new PlaybackAccessError(403, 'Cette formation ne fait pas partie de vos accès actifs.');
+    }
+    const assetId = lesson.data()?.videoAssetId;
+    if (typeof assetId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(assetId)) {
+      path = `courses/${courseId}/${assetId}/index.m3u8`;
+    }
+  } else {
+    throw new Error('Modèle Firestore de lecture inconnu.');
+  }
+
+  if (!safeAsset(path) || !path.startsWith(`courses/${courseId}/`) || path.includes('..') || !/\.(mp4|m3u8)$/i.test(path)) {
+    throw new PlaybackAccessError(404, 'Vidéo indisponible.');
+  }
+  return path;
+}
+
+export async function authorizePlayback(s, payload) {
+  const user = await s.auth.getUser(payload.uid);
+  if (user.disabled || (user.tokensValidAfterTime && payload.iat < Date.parse(user.tokensValidAfterTime))) {
+    throw new PlaybackAccessError(403, 'Accès vidéo suspendu.');
+  }
+  let path;
+  try {
+    path = await getPlaybackPath(s.db, { ...payload, legacyAdmin: user.customClaims?.admin === true });
+  } catch (error) {
+    if (error instanceof PlaybackAccessError) throw new PlaybackAccessError(403, 'Accès vidéo suspendu.');
+    throw error;
+  }
+  if (path !== payload.path) throw new PlaybackAccessError(403, 'Accès vidéo suspendu.');
 }
 export function safeAsset(asset) {
   return typeof asset==='string' && asset.length<=700 && /^[a-zA-Z0-9_./-]+$/.test(asset) && !asset.startsWith('/') && !asset.split('/').some(p=>p==='..'||p==='.'||p==='') && /\.(m3u8|ts|m4s|mp4|aac|key|vtt)$/i.test(asset);

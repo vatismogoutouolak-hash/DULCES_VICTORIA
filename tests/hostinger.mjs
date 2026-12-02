@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {once} from 'node:events';
 import {createServer} from '../server/hostinger.mjs';
 import {createLocalStorage} from '../server/local-storage.js';
-import {signPlayback,bindPlaybackSession,validPlaybackSession} from '../server/video-access.js';
+import {signPlayback,bindPlaybackSession,validPlaybackSession,getPlaybackPath,authorizePlayback,PlaybackAccessError} from '../server/video-access.js';
 
 const fixture=await mkdtemp(join(tmpdir(),'dulces-hostinger-test-'));
 const publicRoot=join(fixture,'public'),privateRoot=join(fixture,'private');
@@ -30,7 +30,7 @@ function request(path,{method='GET',body,headers={},chunked=false}={}){
     if(chunked&&body){req.write(body.slice(0,8192));req.write(body.slice(8192));req.end();}else req.end(body);
   });
 }
-const envKeys=['FIREBASE_PRIVATE_KEY','FIREBASE_CLIENT_EMAIL','VIDEO_TOKEN_SECRET','VIDEO_STORAGE','HOSTINGER_MODE'];
+const envKeys=['FIREBASE_PRIVATE_KEY','FIREBASE_CLIENT_EMAIL','VIDEO_TOKEN_SECRET','VIDEO_STORAGE','HOSTINGER_MODE','FIRESTORE_ACCESS_MODEL'];
 const previous=Object.fromEntries(envKeys.map(key=>[key,process.env[key]]));
 try {
   envKeys.forEach(key=>delete process.env[key]);
@@ -92,6 +92,56 @@ try {
   const now=Date.now(),token=signPlayback({uid:'test-user',courseId:'chantilly',lessonId:'test',path:'courses/chantilly/test.mp4',iat:now,exp:now+60_000,session});
   assert.equal((await request(`/api/stream?token=${encodeURIComponent(token)}&asset=test.mp4`)).status,403);
   console.log('PASS: local playback binds a signed HttpOnly/Secure/SameSite cookie; missing, altered or different cookies and copied video URLs are denied.');
+
+  const identity = {uid:'test-user',courseId:'chantilly',lessonId:'test',legacyAdmin:false};
+  const enrollmentKey = 'enrollments/test-user_chantilly';
+  const lessonKey = 'courses/chantilly/lessons/test';
+  const documents = new Map([
+    [enrollmentKey, {status:'approved'}],
+    [lessonKey, {videoPath:'courses/chantilly/test.mp4'}],
+  ]);
+  const db = {
+    doc(path) { return {async get() { return {exists:documents.has(path),data:()=>documents.get(path)}; }}; },
+    async getAll(...refs) { return Promise.all(refs.map(ref=>ref.get())); },
+  };
+  const denied = status => error => error instanceof PlaybackAccessError && error.status === status;
+  assert.equal(await getPlaybackPath(db,identity),'courses/chantilly/test.mp4');
+
+  process.env.FIRESTORE_ACCESS_MODEL='advanced';
+  await assert.rejects(getPlaybackPath(db,{...identity,legacyAdmin:true}),denied(403));
+  documents.set('users/test-user',{status:'active'});
+  documents.set('courses/chantilly',{status:'published'});
+  documents.set(lessonKey,{videoAssetId:'ganache_01'});
+  const enrollment = {userId:identity.uid,courseId:identity.courseId,status:'active'};
+  documents.set(enrollmentKey,enrollment);
+  const path = 'courses/chantilly/ganache_01/index.m3u8';
+  assert.equal(await getPlaybackPath(db,identity),path);
+  documents.set(enrollmentKey,{...enrollment,expiresAt:{toMillis:()=>now}});
+  await assert.rejects(getPlaybackPath(db,identity,now),denied(403));
+  documents.set(enrollmentKey,{...enrollment,userId:'different-user'});
+  await assert.rejects(getPlaybackPath(db,identity),denied(403));
+  documents.set(enrollmentKey,{...enrollment,status:'revoked'});
+  await assert.rejects(getPlaybackPath(db,{...identity,legacyAdmin:true}),denied(403));
+  documents.set('admins/test-user',{});
+  assert.equal(await getPlaybackPath(db,identity),path);
+  documents.set('courses/chantilly',{status:'hidden'});
+  await assert.rejects(getPlaybackPath(db,identity),denied(403));
+  documents.set('courses/chantilly',{status:'published'});
+  documents.set(lessonKey,{videoAssetId:'../secrets'});
+  await assert.rejects(getPlaybackPath(db,identity),denied(404));
+  documents.set(lessonKey,{videoAssetId:'ganache_01'});
+  const auth = {async getUser() { return {disabled:false}; }};
+  const payload = {...identity,path,iat:now};
+  await authorizePlayback({db,auth},payload);
+  documents.set('users/test-user',{status:'suspended'});
+  await assert.rejects(authorizePlayback({db,auth},payload),denied(403));
+  documents.set('users/test-user',{status:'active'});
+  documents.set(lessonKey,{videoAssetId:'ganache_02'});
+  await assert.rejects(authorizePlayback({db,auth},payload),denied(403));
+  await assert.rejects(authorizePlayback({db,auth:{getUser:async()=>({disabled:true})}},payload),denied(403));
+  process.env.FIRESTORE_ACCESS_MODEL='unrecognized';
+  await assert.rejects(getPlaybackPath(db,identity),/Modèle Firestore/);
+  console.log('PASS: playback policy preserves legacy enrollment and checks advanced profiles, administrator membership, published courses, enrollment ownership, expiry, revocation, and lesson asset changes.');
 }finally{
   for(const key of envKeys)previous[key]===undefined?delete process.env[key]:process.env[key]=previous[key];
   await new Promise(resolve=>server.close(resolve));

@@ -1,5 +1,5 @@
 import {mkdir,copyFile,writeFile} from 'node:fs/promises';
 await mkdir('public',{recursive:true});
-for(const name of ['index.html','style.css','app.js','backend.js','cover.webp','cover-mobile.webp']) await copyFile(name,`public/${name}`);
+for(const name of ['index.html','style.css','app.js','backend.js','site-editor.js','cover.webp','cover-mobile.webp']) await copyFile(name,`public/${name}`);
 await writeFile('public/robots.txt','User-agent: *\nAllow: /\n');
 console.log('Public site assets built.');
