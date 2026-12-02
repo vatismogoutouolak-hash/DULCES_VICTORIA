@@ -35,16 +35,52 @@ export async function watchAuth(callback) {
     callback(user, { isAdmin: admin });
   });
 }
-export async function signup(name, email, password) {
-  if (!name?.trim() || name.trim().length > 100) throw new Error('Saisissez votre nom (100 caractères maximum).');
+function profileDetails(form) {
+  const details = {};
+  for (const [key, limit] of Object.entries({ name: 120, telephone: 40, country: 100 })) {
+    const value = String(form.get(key) || '').trim();
+    if (!value || value.length > limit) throw Object.assign(new Error('Profil invalide'), {code: 'invalid-profile'});
+    details[key] = value;
+  }
+  return details;
+}
+export async function getProfile() {
+  const s = await current();
+  const snapshot = await s.db.getDoc(s.db.doc(s.d, 'users', s.user.uid));
+  return snapshot.exists() ? snapshot.data() : null;
+}
+async function createProfile(s, user, details) {
+  const ref = s.db.doc(s.d, 'users', user.uid);
+  await s.db.runTransaction(s.d, async transaction => {
+    if ((await transaction.get(ref)).exists()) return;
+    transaction.set(ref, {
+      ...details, email: user.email, role: 'student', status: 'active',
+      createdAt: s.db.serverTimestamp(), updatedAt: s.db.serverTimestamp()
+    });
+  });
+}
+export async function saveProfile(form) {
+  const details = profileDetails(form);
+  const s = await current();
+  await createProfile(s, s.user, details);
+}
+export async function signup(form) {
+  const details = profileDetails(form);
   const s = await services();
-  const credential = await s.auth.createUserWithEmailAndPassword(s.a, email, password);
-  await s.auth.updateProfile(credential.user, { displayName: name.trim() });
-  await s.auth.sendEmailVerification(credential.user);
+  const credential = await s.auth.createUserWithEmailAndPassword(s.a, form.get('email').trim(), form.get('password'));
+  await s.auth.updateProfile(credential.user, {displayName: details.name});
+  await createProfile(s, credential.user, details);
+  try { await s.auth.sendEmailVerification(credential.user); }
+  catch (error) { console.warn('Envoi de vérification différé', error.code); }
   return credential.user;
 }
 export async function login(email, password) { const s = await services(); return s.auth.signInWithEmailAndPassword(s.a, email, password); }
-export async function loginGoogle() { const s = await services(); return s.auth.signInWithPopup(s.a, new s.auth.GoogleAuthProvider()); }
+export async function loginGoogle() {
+  const s = await services();
+  const provider = new s.auth.GoogleAuthProvider();
+  provider.setCustomParameters({prompt: 'select_account'});
+  return s.auth.signInWithPopup(s.a, provider);
+}
 export async function logout() { const s = await services(); return s.auth.signOut(s.a); }
 export async function resetPassword(email) { const s = await services(); return s.auth.sendPasswordResetEmail(s.a, email); }
 export async function requestEnrollment(courseId) {

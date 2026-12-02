@@ -55,6 +55,18 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt']);
       allow delete: if false;
     }
+    match /users/{uid} {
+      allow get: if owner(uid) || admin();
+      allow create: if owner(uid)
+        && request.resource.data.keys().hasAll(['name','telephone','country','email','role','status','createdAt','updatedAt'])
+        && request.resource.data.keys().hasOnly(['name','telephone','country','email','role','status','createdAt','updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120
+        && request.resource.data.telephone is string && request.resource.data.telephone.size() > 0 && request.resource.data.telephone.size() <= 40
+        && request.resource.data.country is string && request.resource.data.country.size() > 0 && request.resource.data.country.size() <= 100
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role == 'student' && request.resource.data.status == 'active'
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+    }
     match /users/{uid}/progress/{id} {
       allow read: if owner(uid);
       allow create: if owner(uid) && validProgress(request.resource.data,id) && enrolled(request.resource.data.courseId);

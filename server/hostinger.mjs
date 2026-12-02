@@ -9,6 +9,12 @@ import stream from '../api/stream.js';
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 // Deliberate public allowlist: never serve source, environment, credentials or videos.
 const PUBLIC=new Map([['/','index.html'],['/index.html','index.html'],['/app.js','app.js'],['/backend.js','backend.js'],['/style.css','style.css'],['/robots.txt','robots.txt'],['/cover.webp','cover.webp'],['/cover-mobile.webp','cover-mobile.webp']]);
+const LEGACY = new Map([
+  ['/inscription.html','#inscription'], ['/espace.html','#espace'], ['/administration.html','#admin'],
+  ['/formations.html','#formations'], ['/creations.html','#creations'], ['/ecole.html','#a-propos'], ['/aide.html','#faq'],
+  ['/formation-chantilly.html','#formation/chantilly'], ['/formation-creme-au-beurre.html','#formation/creme-au-beurre'],
+  ['/formation-gateaux-en-pot.html','#formation/gateaux-en-pot']
+]);
 const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',txt:'text/plain; charset=utf-8',webp:'image/webp'};
 const SECURITY={
   'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'strict-origin-when-cross-origin',
@@ -75,6 +81,7 @@ export function createServer({publicRoot=resolve(ROOT,'public')}={}){
         return res.status(404).end();
       }
       if(!['GET','HEAD'].includes(req.method)){res.setHeader('Allow','GET, HEAD');return res.status(405).end();}
+      if(LEGACY.has(path)){res.setHeader('Location', '/' + LEGACY.get(path));return res.status(302).end();}
       const name=PUBLIC.get(path);if(!name)return res.status(404).end();
       const root=await realpath(publicRoot),file=await realpath(resolve(root,name)),rel=relative(root,file);
       if(!rel || rel.startsWith(`..${sep}`)||rel==='..'||isAbsolute(rel))return res.status(404).end();

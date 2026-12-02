@@ -103,3 +103,31 @@
 }
 
 .footer-bottom .agency-credit { display: inline; text-decoration: underline; text-underline-offset: 3px; }
+
+.course-price { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin:0 0 12px; }
+.course-price strong { font-size:17px; }
+.course-price del { color:var(--muted); font-size:12px; }
+.course-price .tag { background:#efe0cf; }
+.card-bottom { display:block; }
+.program aside .notice { margin-top:16px; }
+.google-auth { width:100%; background:var(--paper); }
+.google-auth:hover { background:#f1e8df; }
+.auth-divider { text-align:center; font-size:12px; padding:10px 0; margin:0; }
+.password-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:12px; }
+.password-toggle { margin-bottom:16px; min-height:44px; }
+.student-profile { max-width:620px; padding-top:0; }
+.site-footer { background:#302019; color:#fff8ee; padding:52px 0 22px; }
+.site-footer-grid { display:grid; grid-template-columns:1.5fr 1fr 1fr 1fr; gap:28px; }
+.site-footer p { color:#d6c4b8; margin:12px 0; font-size:13px; }
+.site-footer .brand b { color:#edbd94; }
+.footer-links h2 { font:700 14px/1.5 system-ui; letter-spacing:normal; margin:0 0 8px; }
+.footer-links a { display:block; padding:6px 0; width:fit-content; color:#e3d4c7; font-size:13px; }
+.footer-social { display:flex; gap:10px; padding:2px 0; }
+.footer-social a { display:grid; place-items:center; width:44px; height:44px; border:1px solid #936d59; border-radius:50%; }
+.footer-social svg { width:19px; height:19px; fill:currentColor; }
+.site-footer a:hover { color:#ffddb8; }
+.site-footer a:focus-visible { outline-color:#ffddb8; }
+.site-footer .footer-bottom { border-color:#6a4e40; color:#e3d4c7; gap:12px 24px; flex-wrap:wrap; font-size:12px; }
+.footer-legal { display:flex; flex-wrap:wrap; gap:6px 16px; }
+@media (max-width:860px) { .site-footer-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:480px) { .site-footer { padding-top:36px; } .site-footer-grid { gap:22px 14px; } .site-footer-grid section:first-child,.site-footer-grid section:last-child { grid-column:1/-1; } .site-footer .footer-bottom { margin-top:24px; } }
