@@ -8,8 +8,8 @@ import video from '../api/video.js';
 import stream from '../api/stream.js';
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 // Deliberate public allowlist: never serve source, environment, credentials or videos.
-const PUBLIC=new Map([['/','index.html'],['/index.html','index.html'],['/app.js','app.js'],['/backend.js','backend.js'],['/style.css','style.css'],['/robots.txt','robots.txt']]);
-const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',txt:'text/plain; charset=utf-8'};
+const PUBLIC=new Map([['/','index.html'],['/index.html','index.html'],['/app.js','app.js'],['/backend.js','backend.js'],['/style.css','style.css'],['/robots.txt','robots.txt'],['/cover.webp','cover.webp'],['/cover-mobile.webp','cover-mobile.webp']]);
+const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',txt:'text/plain; charset=utf-8',webp:'image/webp'};
 const SECURITY={
   'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'strict-origin-when-cross-origin',
   'Permissions-Policy':'camera=(), microphone=(), geolocation=()',
@@ -80,7 +80,7 @@ export function createServer({publicRoot=resolve(ROOT,'public')}={}){
       if(!rel || rel.startsWith(`..${sep}`)||rel==='..'||isAbsolute(rel))return res.status(404).end();
       const info=await stat(file);if(!info.isFile())return res.status(404).end();
       res.setHeader('Content-Type',TYPES[name.split('.').pop()]||'application/octet-stream');
-      res.setHeader('Content-Length',info.size);res.setHeader('Cache-Control','no-cache');
+      res.setHeader('Content-Length',info.size);res.setHeader('Cache-Control',name.endsWith('.webp')?'public, max-age=86400':'no-cache');
       if(req.method==='HEAD')return res.end();
       const source=createReadStream(file);res.on('close',()=>source.destroy());source.on('error',()=>res.destroy());source.pipe(res);
     }catch(error){

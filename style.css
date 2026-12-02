@@ -32,3 +32,74 @@
   background: #f2eade;
   border-top: 1px solid var(--line);
 }
+
+.cover-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  min-height: clamp(520px, 68vh, 740px);
+  overflow: hidden;
+  background: #2b1915;
+  color: #fff9ef;
+}
+.cover-image, .cover-image img, .cover-hero::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.cover-image { z-index: -2; }
+.cover-image img { object-fit: cover; object-position: 65% center; }
+.cover-hero::after {
+  content: "";
+  z-index: -1;
+  background: linear-gradient(90deg, #21120fe8 0%, #21120fc4 30%, #21120f53 57%, transparent 78%);
+}
+.cover-content { padding-block: 64px; }
+.cover-content .eyebrow { color: #f0c994; }
+.cover-content h1 {
+  max-width: 12ch;
+  font-size: clamp(3.3rem, 6.7vw, 6.4rem);
+  line-height: .96;
+  margin-bottom: 22px;
+}
+.cover-content .hero-intro {
+  max-width: 38ch;
+  color: #fff0e4;
+  font-size: clamp(1rem, 1.35vw, 1.2rem);
+  line-height: 1.55;
+  margin-bottom: 28px;
+}
+.cover-hero .btn.light:hover { background: #f3e0ca; }
+.cover-secondary { background: #25151265; color: #fff9ef; border-color: #fff4e1ad; }
+.cover-secondary:hover { background: #442c24; }
+.cover-hero a:focus-visible { outline-color: #ffd49e; }
+.contact-layout {
+  display: grid;
+  grid-template-columns: 1fr minmax(300px, .8fr);
+  gap: clamp(24px, 5vw, 70px);
+  align-items: start;
+  padding-top: 0;
+}
+.contact-layout > div:first-child .btn { margin: 0 8px 8px 0; }
+.contact-panel h2 { font-size: 2rem; margin-bottom: 14px; }
+.contact-links { list-style: none; padding: 0; margin: 0; }
+.contact-links li + li { border-top: 1px solid var(--line); }
+.contact-links a { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 14px 0; }
+.contact-links a:hover { color: var(--terra); }
+.contact-links span { color: var(--muted); text-align: right; }
+@media (max-width: 700px) {
+  .cover-hero { min-height: 620px; align-items: end; }
+  .cover-image img { object-position: center top; }
+  .cover-hero::after { background: linear-gradient(180deg, #21120f00 15%, #21120f24 37%, #21120fef 66%, #21120f 100%); }
+  .cover-content { padding-block: 260px 32px; }
+  .cover-content h1 { font-size: clamp(2.6rem, 9vw, 4rem); margin-bottom: 14px; }
+  .cover-content .eyebrow { margin-bottom: 10px; }
+  .cover-content .hero-intro { margin-bottom: 18px; }
+  .cover-actions { gap: 8px; }
+  .cover-actions .btn { width: auto; min-height: 44px; padding: 11px 15px; }
+  .contact-layout { grid-template-columns: 1fr; }
+}
+
+.footer-bottom .agency-credit { display: inline; text-decoration: underline; text-underline-offset: 3px; }
