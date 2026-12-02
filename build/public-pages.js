@@ -6,6 +6,7 @@ import { formationPath, routeFor } from '../public/navigation.js';
 
 export const pages = {
   'index.html': { sections: [0, 1, 6] },
+  'creations.html': { sections: [], title: 'Nos créations pâtissières', description: 'Découvrez les gâteaux et pâtisseries de Dulces Victoria.' },
   'formations.html': { sections: [2], title: 'Formations en pâtisserie', description: 'Explorez les formations vidéo de Dulces Victoria et trouvez le cours adapté à votre niveau.' },
   'ecole.html': { sections: [3, 5], title: 'Notre école de pâtisserie', description: 'Découvrez la méthode Dulces Victoria pour apprendre les gestes de la pâtisserie à votre rythme.' },
   'inscription.html': { sections: [4, 6], title: 'Inscription et accès aux cours', description: 'Découvrez comment créer votre espace étudiant et accéder aux formations vidéo de Dulces Victoria.' },
@@ -57,7 +58,7 @@ export function publicPages(template) {
             <div class="catalog-shell"><p>Les photos de nos gâteaux et pâtisseries seront ajoutées prochainement.</p></div>
           </section>`);
           $('#accueil').after(creations);
-          $('.hero-buttons').prepend('<a class="btn btn-outline btn-large" href="/#creations">Nos créations</a>');
+          $('.hero-buttons').prepend('<a class="btn btn-outline btn-large" href="/creations.html">Nos créations</a>');
 
           const featured = $('<section class="section container home-programmes"><div class="section-head"><div><p class="eyebrow">LES FORMATIONS</p><h2>Trois modules pour apprendre la pâtisserie</h2></div><a class="btn btn-outline" href="/formations.html">Voir le catalogue →</a></div><div class="course-grid"></div></section>');
           for (const course of publishedPrograms) {
@@ -74,7 +75,12 @@ export function publicPages(template) {
           $('.benefits').after(featured);
           featured.after('<section class="home-path"><div class="container"><div><p class="eyebrow">VOTRE PARCOURS</p><h2>De votre premier cours à votre première création</h2></div><ol><li><strong>Choisissez votre module</strong><p>Consultez le programme et choisissez la spécialité qui vous intéresse.</p></li><li><strong>Créez votre espace étudiant</strong><p>Retrouvez les étapes d’inscription et les modalités de paiement.</p></li><li><strong>Pratiquez à votre rythme</strong><p>Après activation de votre accès, retrouvez les leçons dans votre espace.</p></li></ol><a class="btn btn-dark" href="/inscription.html">Consulter les étapes d’inscription →</a></div></section>');
         }
-        $('#main-nav').prepend('<a href="/#creations">Nos créations</a>');
+        if (filename === 'creations.html') {
+          $('main').append(`<section class="section container" aria-labelledby="creations-title">
+            <h2 id="creations-title">Nos créations pâtissières</h2>
+            <div class="catalog-shell"><p>Les photos de nos gâteaux et pâtisseries seront ajoutées prochainement.</p></div>
+          </section>`);
+        }
         $('body').attr('data-public-page', filename);
         if (page.preview) $('head').append('<meta name="robots" content="noindex,nofollow">');
         if (page.title) {
@@ -82,6 +88,7 @@ export function publicPages(template) {
           $('meta[name="description"]').attr('content', page.description);
           const heading = $('main h2').first();
           const title = $('<h1 class="interior-title"></h1>').html(heading.html() || '');
+          if (heading.attr('id')) title.attr('id', heading.attr('id'));
           if (heading.attr('data-cms-text')) title.attr('data-cms-text', heading.attr('data-cms-text'));
           heading.replaceWith(title);
         }
@@ -153,7 +160,7 @@ export function publicPages(template) {
           }
         }
         if (!page.preview) {
-          $('#main-nav').prepend('<a href="#accueil">Accueil</a>');
+          $('#main-nav').prepend('<a href="#accueil">Accueil</a><a href="#creations">Nos créations</a>');
           $('#main-nav a[href="#temoignages"]').remove();
           $('#main-nav a[href="#faq"]').before('<a href="#acces">Inscription</a>');
           $('a[href^="#"]').each((_, node) => {

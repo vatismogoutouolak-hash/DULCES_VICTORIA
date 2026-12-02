@@ -1,5 +1,6 @@
 export const sectionRoutes = {
   '#accueil': '/',
+  '#creations': '/creations.html',
   '#cours': '/formations.html',
   '#formations': '/formations.html',
   '#methode': '/ecole.html',
