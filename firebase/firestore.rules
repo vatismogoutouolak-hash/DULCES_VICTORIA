@@ -30,7 +30,10 @@ service cloud.firestore {
   function enrollmentValid(d,id) {
    return d.keys().hasAll(['userId','courseId','status','createdAt','updatedAt']) && d.keys().hasOnly(['userId','courseId','status','createdAt','updatedAt'])
     && str(d.userId,128) && str(d.courseId,128) && id == d.userId + '_' + d.courseId && d.status in ['pending','active','revoked']
-    && exists(/databases/$(database)/documents/users/$(d.userId)) && exists(/databases/$(database)/documents/courses/$(d.courseId)) && d.createdAt is timestamp && d.updatedAt == request.time;
+    && exists(/databases/$(database)/documents/users/$(d.userId))
+    && ((d.status == 'pending' && d.courseId in ['chantilly','creme-au-beurre','gateaux-en-pot'])
+     || exists(/databases/$(database)/documents/courses/$(d.courseId)))
+    && d.createdAt is timestamp && d.updatedAt == request.time;
   }
   function ownRequestId(id) {
    return id in [request.auth.uid + '_chantilly', request.auth.uid + '_creme-au-beurre', request.auth.uid + '_gateaux-en-pot'];
