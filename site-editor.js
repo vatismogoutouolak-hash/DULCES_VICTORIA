@@ -128,11 +128,57 @@ function applySections(root, sections, edits) {
   }
 }
 
+const defaultCountdownDeadline = '2026-12-07T10:00';
+const countdownDateFormat = new Intl.DateTimeFormat('fr-FR', {
+  dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Malabo'
+});
+
+function countdownDeadline(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return NaN;
+  // Malabo uses UTC+01 year-round. Round-trip to reject nonexistent dates.
+  const local = Date.parse(`${value}Z`);
+  if (!Number.isFinite(local) || new Date(local).toISOString().slice(0, 16) !== value) return NaN;
+  return local - 3600000;
+}
+
+export function updateCountdown(section, now = Date.now()) {
+  const deadline = countdownDeadline(section.dataset.deadline);
+  const remaining = Math.ceil((deadline - now) / 1000);
+  section.hidden = !(remaining > 0);
+  if (section.hidden) return;
+  const values = [Math.floor(remaining / 86400), Math.floor(remaining / 3600) % 24,
+    Math.floor(remaining / 60) % 60, remaining % 60];
+  section.querySelectorAll('[data-countdown-unit]').forEach((node, index) => {
+    const value = String(values[index]).padStart(2, '0');
+    if (node.textContent === value) return;
+    node.textContent = value;
+    if (node.animate && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      node.animate([{opacity: .55, transform:'translateY(3px)'}, {opacity: 1, transform:'translateY(0)'}],
+        {duration: 220, easing: 'ease-out'});
+    }
+  });
+}
+
+function configureCountdown(root, edits) {
+  const section = root.querySelector('[data-home-countdown]');
+  if (!section) return;
+  const countdown = map(edits.countdown);
+  section.dataset.deadline = section.hidden || countdown.enabled === false ? '' : (countdown.deadline ?? defaultCountdownDeadline);
+  const deadline = countdownDeadline(section.dataset.deadline);
+  if (Number.isFinite(deadline)) {
+    const date = section.querySelector('[data-countdown-date]');
+    date.dateTime = new Date(deadline).toISOString();
+    date.textContent = countdownDateFormat.format(deadline);
+  }
+  updateCountdown(section);
+}
+
 export function applyEditorialPage(root, data, route) {
   const edits = readEditorialPage(data, route);
   const sections = sectionList(root);
   applyFields(inspect(root), edits);
   if (route !== 'admin' && route !== 'espace') applySections(root, sections, edits);
+  if (route === 'accueil') configureCountdown(root, edits);
   if (typeof edits.title === 'string' && edits.title.trim()) document.title = text(edits.title, 180);
   if (typeof edits.description === 'string') {
     const meta = document.querySelector('meta[name="description"]');
@@ -305,6 +351,7 @@ export async function mountSiteEditor(target, opts) {
     const sections = sectionList(root);
     applyFields(inspect(root), selected());
     if (!['entete','pied-de-page','espace','admin'].includes(active)) applySections(root, sections, selected());
+    if (active === 'accueil') configureCountdown(root, selected());
     root.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
   }
   function group(label) {
@@ -340,6 +387,23 @@ export async function mountSiteEditor(target, opts) {
       const seo = group('Titre et description de la page');
       seo.append(control('Titre', data.title || '', value=>record({title:value}), 'text', 180),
         control('Description', data.description || '', value=>record({description:value}), 'textarea', 500));
+    }
+    if (active === 'accueil') {
+      const countdown = map(data.countdown);
+      const box = group('Compte à rebours');
+      const enabled = document.createElement('label');
+      const toggle = document.createElement('input');
+      toggle.type = 'checkbox';
+      toggle.checked = countdown.enabled !== false;
+      toggle.onchange = () => record({countdown:{...map(selected().countdown), enabled:toggle.checked}});
+      enabled.append(toggle, 'Afficher le compte à rebours');
+      const deadline = document.createElement('label');
+      const date = document.createElement('input');
+      date.type = 'datetime-local';
+      date.value = countdown.deadline ?? defaultCountdownDeadline;
+      date.oninput = () => record({countdown:{...map(selected().countdown), deadline:date.value}});
+      deadline.append('Échéance (heure de Guinée équatoriale)', date);
+      box.append(enabled, deadline);
     }
     for (const [kind,label] of [['text','Textes'],['href','Liens'],['src','Images'],['srcset','Images mobiles']]) {
       const selectedFields = snapshot.fields.filter(field => field.kind === kind);
@@ -429,6 +493,11 @@ export async function mountSiteEditor(target, opts) {
   menu.onchange=()=>{active=menu.value;draw();};
   async function save(publish) {
     if (busy || !alive()) return;
+    const countdown = map(readEditorialPage(draft, 'accueil').countdown);
+    if (countdown.enabled !== false && !Number.isFinite(countdownDeadline(countdown.deadline ?? defaultCountdownDeadline))) {
+      say('Renseignez une échéance valide pour le compte à rebours ou désactivez-le.');
+      return;
+    }
     if (!validateEditorDocument(draft)) { say('Le contenu dépasse la limite de 250 000 caractères par page. Allégez les images.'); return; }
     const value = structuredClone(draft);
     const savedSerial = changeSerial;

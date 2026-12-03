@@ -1,5 +1,5 @@
 import * as backend from './backend.js';
-import {applyEditorialPage, applyGlobalContent, mountSiteEditor} from './site-editor.js';
+import {applyEditorialPage, applyGlobalContent, mountSiteEditor, updateCountdown} from './site-editor.js';
 const $=(s,r=document)=>r.querySelector(s);const main=$('#main'),modal=$('#modal'),content=$('#modal-content');let currentUser=null,admin=false,ready=false,lastFocus=null,filter='all',search='';
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const genoises=['Génoise classique','Génoise au chocolat','Génoise à l’eau','Génoise au beurre'];
@@ -52,8 +52,43 @@ function home(){
       </div>
     </div>
   </section>
+  <section class="home-facts" aria-label="Dulces Victoria en chiffres">
+    <dl class="container">
+      <div><dt>Expérience en pâtisserie</dt><dd>Plus de 15 ans</dd></div>
+      <div><dt>Formations vidéo</dt><dd>${courses.length} modules</dd></div>
+      <div><dt>Vidéos de formation</dt><dd>24 leçons</dd></div>
+    </dl>
+  </section>
   ${pastryGallery()}
-  <div class="pastry-training">${catalog(true)}</div>`;
+  <section class="home-countdown" aria-labelledby="countdown-title" data-home-countdown hidden>
+    <div class="container home-countdown-grid">
+      <div>
+        <p class="eyebrow">Formations Dulces Victoria</p>
+        <h2 id="countdown-title">Fin de l’offre de lancement</h2>
+        <p>Découvrez les trois modules. Vous pouvez demander un accès gratuit pendant la phase de lancement, avec validation manuelle par l’école.</p>
+        <a class="btn" href="#formations">Voir les programmes</a>
+      </div>
+      <div data-cms-exclude>
+        <div class="countdown-time" aria-hidden="true">
+          <div><span data-countdown-unit>00</span><small>Jours</small></div>
+          <div><span data-countdown-unit>00</span><small>Heures</small></div>
+          <div><span data-countdown-unit>00</span><small>Minutes</small></div>
+          <div><span data-countdown-unit>00</span><small>Secondes</small></div>
+        </div>
+        <p class="countdown-date"><time data-countdown-date></time><span> · Heure de Guinée équatoriale</span></p>
+      </div>
+    </div>
+  </section>
+  <div class="pastry-training">${catalog(true)}</div>
+  <section class="container section" aria-labelledby="testimonials-title">
+    <div class="head"><div><p class="eyebrow">Témoignages</p><h2 id="testimonials-title">Ce que disent nos clients et nos étudiants</h2></div></div>
+    <p>Les avis recueillis avec l’accord de leurs auteurs seront publiés dans cette rubrique.</p>
+    <div class="review-layout">
+      <article class="panel"><h3>Vos commandes de pâtisserie</h3><p>Racontez-nous votre occasion et partagez vos retours sur la création, la présentation et la dégustation.</p></article>
+      <article class="panel"><h3>Votre expérience en formation</h3><p>Dites-nous quel module vous avez suivi et quelles recettes ou techniques vous avez pu reproduire.</p></article>
+    </div>
+    <a class="btn outline" href="#contact">Partager mon expérience</a>
+  </section>`;
 }
 function method(){return `<section class="method"><img src="${photo('photo-1488477181946-6428a0291777',1100)}" loading="lazy" width="1000" height="1000" alt="Dessert aux fruits et à la crème"><div class="method-copy"><p class="eyebrow">LA MÉTHODE DULCES VICTORIA</p><h2>Apprenez le geste.<br><em>Comprenez le résultat.</em></h2><p>Une approche progressive pour acquérir des bases utiles, travailler les textures et réaliser vos propres créations.</p><div class="steps">${[['01','Des fondations solides','Génoises, chantilly, crèmes : commencez par les préparations essentielles.'],['02','Des gestes à pratiquer','Reproduisez les techniques et entraînez-vous à votre rythme.'],['03','Vos créations prennent forme','Du gâteau d’anniversaire aux biscuits, construisez votre répertoire gourmand.']].map(x=>`<div class="step"><b>${x[0]}</b><div><strong>${x[1]}</strong><p>${x[2]}</p></div></div>`).join('')}</div><a href="#formations" class="btn light">Trouver mon module →</a></div></section>`}
 function cta(){return `<section class="cta"><div class="container"><div><h2>Votre prochaine création<br><em>commence ici.</em></h2><p>Découvrez le programme qui vous ressemble.</p></div><a class="btn" href="#formations">Choisir ma formation ↗</a></div></section>`}
@@ -245,6 +280,10 @@ void backend.watchSiteContent(data=>{
   if (/^#(?:admin|admin-contenu|espace|inscription)$/.test(location.hash)) return;
   render();
 }).catch(()=>{});
+setInterval(()=>{
+  const countdown = main.querySelector('[data-home-countdown]:not([hidden])');
+  if (countdown) updateCountdown(countdown);
+}, 1000);
 function applyFilters(){const results=courses.filter(c=>(filter==='all'||c.category===filter)&&`${c.title} ${c.short} ${c.groups.flat(2).join(' ')}`.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(search.normalize('NFD').replace(/[\u0300-\u036f]/g,'')));$('#catalog').innerHTML=results.length?results.map(card).join(''):'<p class="empty" role="status">Aucune formation ne correspond à votre recherche.</p>'}
 document.addEventListener('click',async e=>{const authButton=e.target.closest('[data-auth]');if(authButton){auth(authButton.dataset.auth);return}const en=e.target.closest('[data-enroll]');if(en){enroll(en.dataset.enroll);return}if(e.target.closest('[data-logout]')){try{await backend.logout();toast('Vous êtes déconnecté.')}catch(err){toast(errorMessage(err))}return}const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>{x.classList.toggle('active',x===f);x.setAttribute('aria-pressed',String(x===f))});applyFilters();return}const l=e.target.closest('[data-open-course]');if(l){showLessons(l.dataset.openCourse);return}if(e.target.closest('[data-refresh]'))render();const d=e.target.closest('[data-decision]');if(d){d.disabled=true;try{await backend.adminUpdateEnrollment(d.dataset.id,d.dataset.decision);await adminPage();toast('Accès mis à jour.')}catch(err){toast(errorMessage(err));d.disabled=false}}});document.addEventListener('input',e=>{if(e.target.matches('.search')){search=e.target.value.toLocaleLowerCase('fr');applyFilters()}});
 $('.menu').onclick=()=>{const expanded=$('.menu').getAttribute('aria-expanded')==='true';$('.menu').setAttribute('aria-expanded',String(!expanded));$('#navigation').classList.toggle('open',!expanded)};$('#account').onclick=()=>{if(currentUser)location.hash='espace';else auth('login')};window.addEventListener('hashchange',()=>{$('#navigation').classList.remove('open');$('.menu').setAttribute('aria-expanded','false');render();window.scrollTo(0,0);main.focus({preventScroll:true})});$('#year').textContent=new Date().getFullYear();render();

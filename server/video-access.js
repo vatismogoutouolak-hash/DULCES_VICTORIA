@@ -6,7 +6,7 @@ export async function getServices() {
     const [{ initializeApp, getApps, cert }, { getAuth }, { getFirestore }, { getStorage }] = await Promise.all([
       import('firebase-admin/app'), import('firebase-admin/auth'), import('firebase-admin/firestore'), import('firebase-admin/storage')
     ]);
-    const app = getApps()[0] || initializeApp({ credential:cert({projectId:process.env.FIREBASE_PROJECT_ID,clientEmail:process.env.FIREBASE_CLIENT_EMAIL,privateKey:process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g,'\n')}), storageBucket:process.env.FIREBASE_STORAGE_BUCKET });
+    const app = getApps().find(app => app.name === '[DEFAULT]') || initializeApp({ credential:cert({projectId:process.env.FIREBASE_PROJECT_ID,clientEmail:process.env.FIREBASE_CLIENT_EMAIL,privateKey:process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g,'\n')}), storageBucket:process.env.FIREBASE_STORAGE_BUCKET });
     return { auth:getAuth(app), db:getFirestore(app), storage:process.env.VIDEO_STORAGE==='local'?createLocalStorage():getStorage(app) };
   })();
   return services;
