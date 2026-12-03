@@ -608,6 +608,18 @@ footer .official-brand { color: #fff5fa; }
   }
 }
 
+html.brand-opening-active {
+  background: #3f142f;
+}
+html.brand-opening-active body > :not(.brand-opening) {
+  visibility: hidden;
+}
+html.brand-opening-active.brand-opening-reveal body > :not(.brand-opening) {
+  visibility: visible;
+}
+html.brand-opening-active .brand-opening[hidden] {
+  display: grid !important;
+}
 .brand-opening {
   position: fixed;
   inset: 0;
@@ -617,8 +629,10 @@ footer .official-brand { color: #fff5fa; }
   pointer-events: none;
   color: #fff3fa;
   background: radial-gradient(ellipse at 50% 39%,#85345f,#3f142f 59%,#25101f);
-  animation: opening-exit 1.85s ease both;
+  animation: opening-exit .38s ease both paused;
+  animation-play-state: paused;
 }
+html.brand-opening-reveal .brand-opening { animation-play-state: running; }
 .opening-stage {
   width: min(82vw,385px);
   height: min(82vw,385px);
@@ -694,12 +708,15 @@ footer .official-brand { color: #fff5fa; }
   font: inherit;
   cursor: pointer;
 }
-@keyframes opening-exit { 0%,73% { opacity:1; } 100% { opacity:0; visibility:hidden; } }
+@keyframes opening-exit { 0% { opacity:1; } 100% { opacity:0; visibility:hidden; } }
 @keyframes opening-mark { 0% { opacity:0; transform:scale(.68) rotate(-8deg); } 100% { opacity:1; transform:none; } }
 @keyframes opening-orbit { 0% { opacity:0; rotate:-125deg; scale:.72; } 100% { opacity:1; rotate:30deg; scale:1; } }
 @keyframes opening-signature { from { opacity:0; translate:0 12px; } to { opacity:1; translate:0 0; } }
 @keyframes opening-glint { 0%,100% { opacity:0; scale:.2; } 44% { opacity:1; scale:1; } }
-@media (prefers-reduced-motion: reduce) { .brand-opening { display:none; } }
+@media (prefers-reduced-motion: reduce) {
+  html.brand-opening-active .brand-opening[hidden] { display:none !important; }
+  html.brand-opening-active body > :not(.brand-opening) { visibility:visible; }
+}
 .admin-grant { padding:1rem; margin:.8rem 0; border:1px solid var(--line); border-radius:12px; }
 .admin-grant h4 { margin:0 0 .7rem; }
 .admin-grant p:empty { display:none; }

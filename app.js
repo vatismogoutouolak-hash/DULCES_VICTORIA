@@ -1,38 +1,6 @@
 import * as backend from './backend.js';
 import {applyEditorialPage, applyGlobalContent, mountSiteEditor, updateCountdown} from './site-editor.js';
 const $=(s,r=document)=>r.querySelector(s);const main=$('#main'),modal=$('#modal'),content=$('#modal-content');let currentUser=null,admin=false,adminCheckFailed=false,authLoading=true,ready=false,lastFocus=null,filter='all',search='';
-function playBrandOpening() {
-  if (!['','#accueil'].includes(location.hash) ||
-      matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  try {
-    if (sessionStorage.getItem('dulces-opening') === 'shown') return;
-    sessionStorage.setItem('dulces-opening','shown');
-  } catch { /* Continue when storage is unavailable. */ }
-  const opening = document.createElement('div');
-  opening.className = 'brand-opening';
-  opening.innerHTML = `<div class="opening-stage" aria-hidden="true">
-    <div class="opening-orbit"></div><div class="opening-orbit opening-orbit-inner"></div>
-    <div class="opening-mark"><img src="/logo-dulces-victoria.webp" alt="" width="1077" height="1035" fetchpriority="high"></div>
-    <div class="opening-glints"><i></i><i></i><i></i><i></i></div>
-    <div class="opening-signature">Dulces Victoria</div>
-  </div><button type="button" class="opening-skip">Passer l’introduction</button>`;
-  document.body.append(opening);
-  const close = () => {
-    clearTimeout(fallback);
-    window.removeEventListener('hashchange',close);
-    document.removeEventListener('keydown',dismissOnEscape);
-    opening.remove();
-  };
-  const dismissOnEscape = event => { if (event.key === 'Escape') close(); };
-  const fallback = setTimeout(close,2050);
-  opening.addEventListener('animationend',event => {
-    if (event.target === opening) close();
-  });
-  opening.querySelector('button').addEventListener('click',close);
-  window.addEventListener('hashchange',close,{once:true});
-  document.addEventListener('keydown',dismissOnEscape);
-}
-playBrandOpening();
 const studentRoute = () => location.hash === '#inscription' || /^#espace(?:\/|$)/.test(location.hash);
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const genoises=['Génoise classique','Génoise au chocolat','Génoise à l’eau','Génoise au beurre'];
@@ -570,14 +538,14 @@ function adminStudentPanel(students) {
     String(a.name || a.email || '').localeCompare(String(b.name || b.email || ''), 'fr'));
   return `<section class="panel"><h3>Profils étudiants</h3>
     <button class="text-link" type="button" data-refresh>Actualiser les profils</button>
-    ${sorted.some(student=>student.status==='active') ? `<form id="admin-grant-module" class="admin-grant">
-      <h4>Attribuer un module sans demande préalable</h4>
-      <div class="form-grid"><label>Étudiant<select name="uid" required><option value="">Sélectionner un profil actif</option>
-        ${sorted.filter(student=>student.status==='active').map(student=>`<option value="${escape(student.uid)}">${escape(student.name || student.email || 'Étudiant')} · ${escape(student.email || '')}</option>`).join('')}
-      </select></label><label>Module<select name="course" required><option value="">Sélectionner un module</option>
+    <form id="admin-grant-module" class="admin-grant">
+      <h4>Attribuer un module par e-mail</h4>
+      <div class="form-grid"><label>Adresse e-mail du compte étudiant
+        <input type="email" name="email" required maxlength="254" autocomplete="off" placeholder="etudiant@exemple.com">
+      </label><label>Module<select name="course" required><option value="">Sélectionner un module</option>
         ${courses.map(course=>`<option value="${course.id}">${course.title}</option>`).join('')}
       </select></label></div><button type="submit" class="btn small">Attribuer le module</button><p role="status"></p>
-    </form>` : ''}
+    </form>
     ${sorted.length ? sorted.map(({ name, email, status, createdAt }) => {
       const date = createdAt?.toDate?.();
       const registered = Number.isFinite(date?.getTime()) ? profileDate.format(date) : 'Date inconnue';
@@ -589,7 +557,7 @@ function adminStudentPanel(students) {
     }).join('') : '<p>Aucun profil étudiant enregistré.</p>'}
   </section>`;
 }
-async function adminPage(){if(!currentUser||!admin){main.innerHTML=adminGate();return}const user=currentUser;main.innerHTML='<div class="loading">Chargement de l’administration…</div>';try{const data=await backend.adminGetData();if(location.hash!=='#admin'||currentUser!==user||!admin)return;main.innerHTML=`<div class="container dashboard"><div class="dashboard-head"><h1>Le bureau <em>de l’école.</em></h1><a href="#espace" class="btn outline small">Espace étudiant</a></div><div class="panel" id="demandes"><h3>Demandes & accès</h3><p id="admin-pending" role="status"></p><button type="button" class="text-link" id="enable-admin-notifications">Activer les alertes du navigateur</button> <button class="text-link" type="button" data-refresh>Actualiser les demandes</button><p>Contrôlez le module demandé, puis cliquez sur Autoriser. L’accès est manuel et aucun règlement n’est demandé sur le site.</p>${data.enrollments?.length?data.enrollments.map(e=>`<div class="lesson-row"><div><strong>${escape(e.displayName||e.email||e.userId||e.uid)}</strong><div class="meta">${escape(e.email||'')} · ${escape(courses.find(c=>c.id===e.courseId)?.title||e.courseId)} · ${escape(({pending:'En attente',active:'Actif',revoked:'Retiré'})[e.status]||e.status)}</div></div><div class="actions">${e.status!=='active'?`<button class="btn small" data-decision="active" data-id="${escape(e.id)}">Autoriser</button>`:''}${e.status!=='revoked'?`<button class="btn outline small" data-decision="revoked" data-id="${escape(e.id)}">${e.status==='pending'?'Refuser':'Retirer l’accès'}</button>`:''}</div></div>`).join(''):'<p>Aucune demande pour le moment.</p>'}</div>${adminStudentPanel(data.students)}<div class="panel"><h3>Catalogue vidéo</h3><p>Associez les 24 vidéos privées aux trois modules. Les leçons déjà enregistrées restent en place.</p><button type="button" class="btn small" id="initialize-catalog">Synchroniser les leçons vidéo</button><p role="status" id="catalog-feedback"></p></div><div class="panel"><h3>Publier ou modifier une leçon</h3><p class="meta">Déposez d’abord la vidéo dans le stockage privé de l’école. Indiquez ensuite l’identifiant fourni à l’import. Utilisez le même identifiant de leçon pour modifier une leçon.</p><form id="lesson-form"><div class="form-grid"><label>Module<select name="course">${courses.map(c=>`<option value="${c.id}">${c.title}</option>`).join('')}</select></label><label>Identifiant de la leçon<input name="id" required pattern="[a-z0-9-]+" placeholder="ex. genoise-classique" maxlength="80"></label><label>Titre<input name="title" required maxlength="200"></label><label>Partie du programme<input name="module" required maxlength="200"></label><label>Durée<input name="duration" required maxlength="80" placeholder="ex. 12 min"></label><label>Ordre<input name="order" type="number" required min="1" max="999" value="1"></label></div><label>Identifiant de la vidéo<input name="videoAssetId" required pattern="[a-zA-Z0-9_\\-]+" maxlength="128"></label><button class="btn" type="submit">Enregistrer la leçon</button><p role="status" id="admin-feedback"></p></form></div></div>`;const seed = $('#initialize-catalog');
+async function adminPage(){if(!currentUser||!admin){main.innerHTML=adminGate();return}const user=currentUser;main.innerHTML='<div class="loading">Chargement de l’administration…</div>';try{const data=await backend.adminGetData();if(location.hash!=='#admin'||currentUser!==user||!admin)return;main.innerHTML=`<div class="container dashboard"><div class="dashboard-head"><h1>Le bureau <em>de l’école.</em></h1><a href="#espace" class="btn outline small">Espace étudiant</a></div><div class="panel" id="demandes"><h3>Demandes & accès</h3><p id="admin-pending" role="status"></p><button type="button" class="text-link" id="enable-admin-notifications">Activer les alertes du navigateur</button> <button class="text-link" type="button" data-refresh>Actualiser les demandes</button><p>Contrôlez le module demandé, puis cliquez sur Autoriser. L’accès est manuel et aucun règlement n’est demandé sur le site.</p>${data.enrollments?.length?data.enrollments.map(e=>`<div class="lesson-row"><div><strong>${escape(e.displayName||e.email||e.userId||e.uid)}</strong><div class="meta">${escape(e.email||'')} · ${escape(courses.find(c=>c.id===e.courseId)?.title||e.courseId)} · ${escape(({pending:'En attente',active:'Actif',revoked:'Retiré'})[e.status]||e.status)}</div></div><div class="actions">${e.status!=='active'?`<button class="btn small" data-decision="active" data-id="${escape(e.id)}">Autoriser</button>`:''}${e.status!=='revoked'?`<button class="btn outline small" data-decision="revoked" data-id="${escape(e.id)}">${e.status==='pending'?'Refuser':'Retirer l’accès'}</button>`:''}</div></div>`).join(''):'<p>Aucune demande pour le moment.</p>'}</div>${adminStudentPanel(data.students)}<div class="panel"><h3>Catalogue vidéo</h3><p>Associez les vidéos privées du catalogue initial aux trois modules. Les leçons déjà enregistrées restent en place.</p><button type="button" class="btn small" id="initialize-catalog">Synchroniser les leçons vidéo</button><p role="status" id="catalog-feedback"></p></div><div class="panel"><h3>Publier ou modifier une leçon</h3><p class="meta">Faites d’abord importer et convertir le fichier vidéo sur le serveur privé de l’école. Saisissez ci-dessous l’identifiant de la vidéo généré à l’import, puis enregistrez la leçon. Pour modifier une leçon, reprenez son identifiant de leçon existant.</p><form id="lesson-form"><div class="form-grid"><label>Module<select name="course">${courses.map(c=>`<option value="${c.id}">${c.title}</option>`).join('')}</select></label><label>Identifiant de la leçon<input name="id" required pattern="[a-z0-9-]+" placeholder="ex. genoise-classique" maxlength="80"></label><label>Titre<input name="title" required maxlength="200"></label><label>Partie du programme<input name="module" required maxlength="200"></label><label>Durée<input name="duration" required maxlength="80" placeholder="ex. 12 min"></label><label>Ordre<input name="order" type="number" required min="1" max="999" value="1"></label></div><label>Identifiant de la vidéo<input name="videoAssetId" required pattern="[a-zA-Z0-9_\\-]+" maxlength="128"></label><button class="btn" type="submit">Enregistrer la leçon</button><p role="status" id="admin-feedback"></p></form></div></div>`;const seed = $('#initialize-catalog');
 seed.onclick = async () => {
   const feedback = $('#catalog-feedback');
   seed.disabled = true;
@@ -611,7 +579,15 @@ if (grant) grant.onsubmit = async event => {
   button.disabled = true;
   feedback.textContent = 'Attribution en cours…';
   try {
-    await backend.adminGrantEnrollment(fields.get('uid'),fields.get('course'),initialCatalog());
+    const address = String(fields.get('email')).trim().toLowerCase();
+    const matches = data.students.filter(student => student.email?.trim().toLowerCase() === address);
+    if (matches.length !== 1) {
+      feedback.textContent = matches.length
+        ? 'Plusieurs profils portent cette adresse. Vérifiez les comptes avant d’attribuer le module.'
+        : 'Aucun compte étudiant trouvé. Demandez à l’étudiant de créer un compte avec cette adresse.';
+      return;
+    }
+    await backend.adminGrantEnrollment(matches[0].uid,fields.get('course'),initialCatalog(),address);
     if (location.hash === '#admin' && currentUser === user) {
       await adminPage();
       toast('Module attribué. La formation est disponible dans l’espace étudiant.');

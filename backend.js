@@ -289,7 +289,7 @@ export async function adminUpdateEnrollment(id, status, catalog) {
     return status;
   });
 }
-export async function adminGrantEnrollment(uid, courseId, catalog) {
+export async function adminGrantEnrollment(uid, courseId, catalog, address) {
   courseCheck(courseId);
   if (typeof uid !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw new Error('Étudiant invalide.');
   const s = await adminServices();
@@ -304,7 +304,11 @@ export async function adminGrantEnrollment(uid, courseId, catalog) {
     const [userDoc,courseDoc,enrollmentDoc] = await Promise.all([
       transaction.get(profile),transaction.get(course),transaction.get(enrollment)
     ]);
-    if (userDoc.data()?.status !== 'active' || userDoc.data()?.role !== 'student') {
+    const student = userDoc.data();
+    if (student?.email?.trim().toLowerCase() !== address) {
+      throw Object.assign(new Error('Adresse modifiée'),{code:'enrollment-missing'});
+    }
+    if (student?.status !== 'active' || student?.role !== 'student') {
       throw Object.assign(new Error('Profil inactif'),{code:'student-inactive'});
     }
     if (courseDoc.data()?.status !== 'published') {
