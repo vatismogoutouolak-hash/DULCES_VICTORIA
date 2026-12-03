@@ -245,14 +245,15 @@ export async function adminInitializeCatalog(entries) {
 
 export async function adminGetData() {
   const s = await adminServices();
-  const docs = await s.db.getDocs(s.db.collection(s.d, 'enrollments'));
+  const [docs, users] = await Promise.all([
+    s.db.getDocsFromServer(s.db.collection(s.d, 'enrollments')),
+    s.db.getDocsFromServer(s.db.collection(s.d, 'users'))
+  ]);
   const enrollments = docs.docs.map(d => ({ id: d.id, ...d.data() }));
-  const ids = [...new Set(enrollments.map(e => e.userId).filter(Boolean))];
-  const profiles = new Map(await Promise.all(ids.map(async uid => {
-    const profile = await s.db.getDoc(s.db.doc(s.d, 'users', uid));
-    return [uid, profile.data()];
-  })));
+  const profiles = new Map(users.docs.map(doc => [doc.id, doc.data()]));
   return {
+    students: [...profiles].filter(([uid, profile]) => uid !== s.user.uid && profile.role === 'student')
+      .map(([, { name, email, status, createdAt }]) => ({ name, email, status, createdAt })),
     enrollments: enrollments.map(enrollment => {
       const profile = profiles.get(enrollment.userId);
       return { ...enrollment, displayName: profile?.name, email: profile?.email };

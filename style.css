@@ -242,19 +242,6 @@
     to { opacity: 1; transform: none; }
   }
 }
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .pastry-gallery .card, .pastry-training .card, .countdown-time > div {
-      animation: scroll-arrive linear both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 24%;
-    }
-    @keyframes scroll-arrive {
-      from { opacity: .65; transform: translateY(16px); }
-      to { opacity: 1; transform: none; }
-    }
-  }
-}
 .review-layout { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
 .review-layout .panel { margin-bottom:14px; }
 .review-layout .panel p { margin-bottom:0; }
@@ -308,11 +295,7 @@
 @media (prefers-reduced-motion:no-preference) {
   @keyframes dv-arrive { from { opacity:.75; transform:translateY(10px); } to { opacity:1; transform:none; } }
   #main > .cover-hero .cover-content { animation:dv-arrive .52s ease-out both; }
-  @supports (animation-timeline:view()) and (animation-range:entry 5% entry 85%) {
-    #main > .home-countdown .home-countdown-grid,
-    #main > .pastry-gallery h2,
-    #main > .pastry-training .card { animation:dv-arrive linear both; animation-timeline:view(); animation-range:entry 5% entry 85%; }
-  }
+
 }
 @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
 
@@ -513,4 +496,114 @@ footer .official-brand { color: #fff5fa; }
     to { opacity: 1; transform: none; }
   }
   @keyframes facts-line { from { transform: scaleX(.15); opacity:.35; } to { transform:scaleX(1); opacity:1; } }
+}
+
+.training-menu { position: relative; padding: 0; border: 0; background: none; }
+.training-menu > summary {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  cursor: pointer;
+  list-style: none;
+  white-space: nowrap;
+}
+.training-menu > summary::-webkit-details-marker { display: none; }
+.training-menu > summary::after { content: none; }
+.training-menu > summary:hover, .training-current > summary { color: var(--terra); }
+.training-current > summary { text-decoration: underline; text-underline-offset: .45em; }
+.training-chevron {
+  display: inline-block;
+  width: .43rem;
+  height: .43rem;
+  margin-top: -.18rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.training-menu[open] .training-chevron { transform: translateY(.2rem) rotate(225deg); }
+.training-menu-list {
+  position: absolute;
+  z-index: 5;
+  inset: calc(100% + 10px) auto auto -14px;
+  width: min(310px, 85vw);
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  box-shadow: 0 16px 46px #3d183029;
+}
+.training-menu-list::before { content: ''; position: absolute; inset: -11px 0 auto; height: 11px; }
+.training-menu-list a {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-height: 44px;
+  padding: .55rem .65rem;
+  border-radius: 9px;
+  font-size: .82rem;
+}
+.training-menu-list a:hover, .training-menu-list a:focus-visible, .training-menu-list a[aria-current] { background: var(--cream); }
+.training-index {
+  flex: 0 0 auto;
+  color: var(--terra);
+  padding: .2rem .4rem;
+  background: #f7e4f0;
+  border-radius: 4px;
+  font-size: .7rem;
+}
+.training-menu-list .training-all { color: var(--terra); border-top: 1px solid var(--line); border-radius: 0 0 9px 9px; }
+@media (max-width: 780px) {
+  #navigation.open { max-height: calc(100dvh - 75px); overflow-y: auto; }
+  .training-menu > summary { min-height: 36px; }
+  .training-menu-list { position: static; width: 100%; box-shadow: none; margin-top: .35rem; }
+  .training-menu-list::before { content: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .training-chevron { transition: transform .22s ease; }
+  .training-menu[open] .training-menu-list { animation: training-open .22s cubic-bezier(.2,.75,.3,1) both; }
+  @keyframes training-open { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: none; } }
+
+  main :is(.head > *, .creation-card, #catalog > .card, .method > *, .home-countdown-grid > *, .review-layout > *, .course-detail > *, .faq-list > *, .contact-layout > *, .cta .container > *) {
+    --reveal-travel: 32px;
+    --reveal-start: 0%;
+    --reveal-finish: 70%;
+    --reveal-delay: 0ms;
+  }
+  main :is(.head > :nth-child(2), .creation-card:nth-child(3n + 2), #catalog > .card:nth-child(3n + 2), .method > :nth-child(2), .home-countdown-grid > :nth-child(2), .review-layout > :nth-child(2), .contact-layout > :nth-child(2)) {
+    --reveal-start: 8%; --reveal-finish: 84%; --reveal-delay: 85ms;
+  }
+  main :is(.creation-card:nth-child(3n), #catalog > .card:nth-child(3n)) {
+    --reveal-start: 16%; --reveal-finish: 96%; --reveal-delay: 170ms;
+  }
+  @media (max-width: 620px) {
+    main :is(.creation-card, #catalog > .card) { --reveal-start: 0%; --reveal-finish: 58%; --reveal-delay: 0ms; }
+  }
+  @keyframes pastry-reveal {
+    from { opacity: .22; transform: translateY(var(--reveal-travel)); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes pastry-image {
+    from { transform: scale(1.10); }
+    to { transform: scale(1); }
+  }
+  @supports (animation-timeline: view()) and (animation-range: entry 0% entry 100%) {
+    main :is(.head > *, .creation-card, #catalog > .card, .method > *, .home-countdown-grid > *, .review-layout > *, .course-detail > *, .faq-list > *, .contact-layout > *, .cta .container > *) {
+      animation: pastry-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry var(--reveal-start) entry var(--reveal-finish);
+    }
+    .creation-photo, #catalog .card-image { overflow: hidden; }
+    main :is(.creation-photo, #catalog .card-image) img {
+      animation: pastry-image linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 34%;
+    }
+  }
+  main .reveal-next:not(.reveal-arrived) { opacity: .22; transform: translateY(var(--reveal-travel)); }
+  main .reveal-next.reveal-arrived { animation: pastry-reveal .68s cubic-bezier(.18,.72,.25,1) var(--reveal-delay) both; }
+  main :is(.head > *, .creation-card, #catalog > .card, .method > *, .home-countdown-grid > *, .review-layout > *, .course-detail > *, .faq-list > *, .contact-layout > *, .cta .container > *):focus-within {
+    animation: none; opacity: 1; transform: none;
+  }
 }

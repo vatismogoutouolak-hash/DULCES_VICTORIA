@@ -1,3 +1,4 @@
+import {createHmac} from 'node:crypto';
 import {getServices,signPlayback,bindPlaybackSession,getPlaybackPath,PlaybackAccessError} from '../server/video-access.js';
 import { getKeylessPlayback, getKeylessStorage, keylessPlaybackConfigured, keylessPlaybackEnabled } from '../server/keyless-playback.js';
 
@@ -36,7 +37,8 @@ export default async function handler(req,res) {
     const grant = keylessGrant ? getKeylessPlayback().save(keylessGrant, { courseId, lessonId, session }) : undefined;
     const playback = signPlayback({ uid: identity.uid, courseId, lessonId, path, iat, exp: expiresAt, session, grant });
     const asset=path.slice(path.lastIndexOf('/')+1);
-    return res.status(200).json({url:`/api/stream?token=${encodeURIComponent(playback)}&asset=${encodeURIComponent(asset)}`,type:/\.m3u8$/i.test(path)?'hls':'mp4',expiresAt,watermark:identity.email || identity.uid});
+    const studentCode = createHmac('sha256',process.env.VIDEO_TOKEN_SECRET).update(identity.uid).digest('hex').slice(0,10).toUpperCase();
+    return res.status(200).json({url:`/api/stream?token=${encodeURIComponent(playback)}&asset=${encodeURIComponent(asset)}`,type:/\.m3u8$/i.test(path)?'hls':'mp4',expiresAt,watermark:`DV · ${studentCode}`});
   } catch(error) {
     if(error instanceof PlaybackAccessError) return res.status(error.status).json({error:error.message});
     return res.status(503).json({error:'La vidéo est momentanément indisponible. Réessayez dans quelques instants.'});

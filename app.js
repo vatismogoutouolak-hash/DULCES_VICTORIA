@@ -51,7 +51,7 @@ function openModal(html){lastFocus=document.activeElement;content.innerHTML=html
 modal.querySelector('.close').onclick=()=>modal.close();modal.addEventListener('close',()=>lastFocus?.focus());modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}});
 const unavailable='<div class="notice">Les inscriptions en ligne seront ouvertes après activation de la plateforme. Vous pouvez déjà consulter tous les programmes.</div>';
 const price = '<div class="course-price"><strong>19 990 FCFA</strong><del>50 000 FCFA</del><span class="tag">−60 %</span></div>';
-function card(c){return `<article class="card"><a class="card-image" href="#formation/${c.id}" aria-label="Découvrir ${escape(c.title)}"><img src="${studentPhoto(c)}" alt="Gâteau réalisé par Dulces Victoria" loading="lazy" width="800" height="560"><span class="tag">MODULE ${c.number} · DÉBUTANT</span></a><div class="card-body"><span class="eyebrow">${c.count} thèmes au programme</span><h3><a href="#formation/${c.id}">${c.title}</a></h3><p>${c.short}</p><div class="card-bottom">${price}<div class="actions"><a class="btn outline small" href="#formation/${c.id}">Voir le programme</a><button class="btn small" data-enroll="${c.id}">M’inscrire</button></div></div></div></article>`}
+function card(c){return `<article class="card"><a class="card-image" href="#formation/${c.id}" aria-label="Découvrir ${escape(c.title)}"><img src="${studentPhoto(c)}" alt="Gâteau réalisé par Dulces Victoria" loading="lazy" width="800" height="560"><span class="tag">MODULE ${c.number} · DÉBUTANT</span></a><div class="card-body"><span class="eyebrow">${lessonCatalog[c.id].length} leçons vidéo · ${courseDuration(c)}</span><h3><a href="#formation/${c.id}">${c.title}</a></h3><p>${c.short}</p><div class="card-bottom">${price}<div class="actions"><a class="btn outline small" href="#formation/${c.id}">Voir le programme</a><button class="btn small" data-enroll="${c.id}">M’inscrire</button></div></div></div></article>`}
 function catalog(home=false){return `<section class="section container"><div class="head"><div><p class="eyebrow">FORMATIONS VIDÉO</p><h2>Apprendre la pâtisserie</h2></div><p>Trois modules vidéo pour débuter en pâtisserie. Découvrez le programme de chaque formation.</p></div>${home?'':`<div class="catalog-tools"><div class="filters" role="group" aria-label="Catégories"><button class="filter active" data-filter="all" aria-pressed="true">Toutes les formations</button><button class="filter" data-filter="cakes" aria-pressed="false">Gâteaux d’anniversaire</button><button class="filter" data-filter="commerce" aria-pressed="false">Pots & biscuits</button></div><input class="search" type="search" aria-label="Rechercher une formation" placeholder="Rechercher une formation…"></div>`}<div class="cards" id="catalog">${courses.map(card).join('')}</div><p class="meta" style="margin-top:20px">Programme validé · Photos d’illustration. Accès aux vidéos après validation.</p></section>`}
 const creations = [
   ['0031', 'Mariage ivoire et or', 'Un gâteau à étages ivoire avec initiales dorées, décor floral et figurine de mariés.', 570, 960],
@@ -126,7 +126,7 @@ function home(){
       <div>
         <p class="eyebrow">Formations Dulces Victoria</p>
         <h2 id="countdown-title">Fin de l’offre de lancement</h2>
-        <p>Découvrez les trois modules. Vous pouvez demander un accès gratuit pendant la phase de lancement, avec validation manuelle par l’école.</p>
+        <p>Découvrez les trois modules et envoyez votre demande d’accès. Chaque demande est validée par l’école.</p>
         <a class="btn" href="#formations">Voir les programmes</a>
       </div>
       <div data-cms-exclude>
@@ -361,13 +361,19 @@ async function student() {
       if (alive()) renderStudentModule(course, lessons, progress[courseId] || [], lessonId);
       return;
     }
+    const enrollmentFor = course => enrollments.find(item => item.courseId === course.id);
+    const owned = courses.filter(course => hasAccess(enrollmentFor(course)));
+    const discover = courses.filter(course => !hasAccess(enrollmentFor(course)));
+    const cardsFor = list => list.map(course => studentCard(course,enrollmentFor(course),progress[course.id]?.length || 0)).join('');
     main.innerHTML = `<section class="container student-dashboard"><div class="student-welcome">
       <div><p class="eyebrow">Votre espace étudiant</p><h1>Bonjour, <em>${escape(profile.name || user.displayName || 'bienvenue')}.</em></h1>
       <p>Retrouvez vos formations et reprenez vos leçons à votre rythme.</p></div>
       <button class="btn outline small" data-logout>Déconnexion</button></div>
       ${!user.emailVerified ? '<p class="notice">Vérifiez votre adresse e-mail à l’aide du message reçu lors de votre inscription.</p>' : ''}
-      <div class="student-section-title"><h2>Mes formations</h2><p>${courses.length} modules de pâtisserie</p></div>
-      <div class="student-cards">${courses.map(course=>studentCard(course,enrollments.find(item=>item.courseId===course.id),progress[course.id]?.length || 0)).join('')}</div>
+      <div class="student-section-title"><h2>Mes formations</h2></div>
+      ${owned.length ? `<div class="student-cards">${cardsFor(owned)}</div>` : '<p class="notice">Vos modules approuvés apparaîtront ici.</p>'}
+      ${discover.length ? `<div class="student-section-title"><h2>Découvrir les formations</h2></div>
+        <div class="student-cards">${cardsFor(discover)}</div>` : ''}
       </section>`;
     if (pendingCourse && !modal.open) {
       const id = pendingCourse;
@@ -448,7 +454,7 @@ async function playLesson(courseId, lesson, panel) {
   const token = await backend.getLessonVideo(courseId,lesson.id);
   if (!panel.isConnected) return;
   panel.innerHTML = `<div class="video-frame"><video controls controlsList="nodownload" playsinline preload="metadata"></video>
-    <span class="video-watermark" aria-hidden="true">${escape(token.watermark || currentUser?.email || 'DULCES VICTORIA')}</span></div><p id="video-feedback" role="status"></p>`;
+    <span class="video-watermark" aria-hidden="true">${escape(token.watermark || 'DULCES VICTORIA')}</span></div><p id="video-feedback" role="status"></p>`;
   const video = panel.querySelector('video');
   const feedback = panel.querySelector('#video-feedback');
   async function attach(value, resume = 0, playing = false) {
@@ -526,7 +532,24 @@ function adminGate() {
   return title('ADMINISTRATION',currentUser ? 'Accès réservé.' : 'Connexion administrateur') +
     `<div class="container section"><p>${currentUser ? 'Ce compte ne dispose pas des droits administrateur. Déconnectez-vous pour utiliser votre compte administrateur.' : 'Connectez-vous avec votre compte administrateur Dulces Victoria.'}</p>${currentUser ? '<button class="btn" data-logout>Changer de compte</button>' : '<button class="btn" data-auth="login">Se connecter</button>'}</div>`;
 }
-async function adminPage(){if(!currentUser||!admin){main.innerHTML=adminGate();return}main.innerHTML='<div class="loading">Chargement de l’administration…</div>';try{const data=await backend.adminGetData();if(location.hash!=='#admin')return;main.innerHTML=`<div class="container dashboard"><div class="dashboard-head"><h1>Le bureau <em>de l’école.</em></h1><a href="#espace" class="btn outline small">Espace étudiant</a></div><div class="panel" id="demandes"><h3>Demandes & accès</h3><p id="admin-pending" role="status"></p><button type="button" class="text-link" id="enable-admin-notifications">Activer les alertes du navigateur</button> <button class="text-link" type="button" data-refresh>Actualiser les demandes</button><p>Contrôlez le module demandé, puis cliquez sur Autoriser. L’accès est manuel et aucun règlement n’est demandé sur le site.</p>${data.enrollments?.length?data.enrollments.map(e=>`<div class="lesson-row"><div><strong>${escape(e.displayName||e.email||e.userId||e.uid)}</strong><div class="meta">${escape(e.email||'')} · ${escape(courses.find(c=>c.id===e.courseId)?.title||e.courseId)} · ${escape(({pending:'En attente',active:'Actif',revoked:'Retiré'})[e.status]||e.status)}</div></div><div class="actions">${e.status!=='active'?`<button class="btn small" data-decision="active" data-id="${escape(e.id)}">Autoriser</button>`:''}${e.status!=='revoked'?`<button class="btn outline small" data-decision="revoked" data-id="${escape(e.id)}">${e.status==='pending'?'Refuser':'Retirer l’accès'}</button>`:''}</div></div>`).join(''):'<p>Aucune demande pour le moment.</p>'}</div><div class="panel"><h3>Catalogue vidéo</h3><p>Associez les 24 vidéos privées aux trois modules. Les leçons déjà enregistrées restent en place.</p><button type="button" class="btn small" id="initialize-catalog">Synchroniser les leçons vidéo</button><p role="status" id="catalog-feedback"></p></div><div class="panel"><h3>Publier ou modifier une leçon</h3><p class="meta">Déposez d’abord la vidéo dans le stockage privé de l’école. Indiquez ensuite l’identifiant fourni à l’import. Utilisez le même identifiant de leçon pour modifier une leçon.</p><form id="lesson-form"><div class="form-grid"><label>Module<select name="course">${courses.map(c=>`<option value="${c.id}">${c.title}</option>`).join('')}</select></label><label>Identifiant de la leçon<input name="id" required pattern="[a-z0-9-]+" placeholder="ex. genoise-classique" maxlength="80"></label><label>Titre<input name="title" required maxlength="200"></label><label>Partie du programme<input name="module" required maxlength="200"></label><label>Durée<input name="duration" required maxlength="80" placeholder="ex. 12 min"></label><label>Ordre<input name="order" type="number" required min="1" max="999" value="1"></label></div><label>Identifiant de la vidéo<input name="videoAssetId" required pattern="[a-zA-Z0-9_\\-]+" maxlength="128"></label><button class="btn" type="submit">Enregistrer la leçon</button><p role="status" id="admin-feedback"></p></form></div></div>`;const seed = $('#initialize-catalog');
+const profileDate = new Intl.DateTimeFormat('fr-GQ', { dateStyle:'medium', timeZone:'Africa/Malabo' });
+function adminStudentPanel(students) {
+  const sorted = [...students].sort((a, b) =>
+    String(a.name || a.email || '').localeCompare(String(b.name || b.email || ''), 'fr'));
+  return `<section class="panel"><h3>Profils étudiants</h3>
+    <button class="text-link" type="button" data-refresh>Actualiser les profils</button>
+    ${sorted.length ? sorted.map(({ name, email, status, createdAt }) => {
+      const date = createdAt?.toDate?.();
+      const registered = Number.isFinite(date?.getTime()) ? profileDate.format(date) : 'Date inconnue';
+      const label = status === 'active' ? 'Actif' : status === 'suspended' ? 'Suspendu' : 'Statut inconnu';
+      return `<div class="lesson-row"><div>
+        <strong>${escape(name || 'Profil sans nom')}</strong>
+        <div class="meta">${escape(email || 'Adresse e-mail inconnue')} · ${escape(registered)} · ${label}</div>
+      </div></div>`;
+    }).join('') : '<p>Aucun profil étudiant enregistré.</p>'}
+  </section>`;
+}
+async function adminPage(){if(!currentUser||!admin){main.innerHTML=adminGate();return}const user=currentUser;main.innerHTML='<div class="loading">Chargement de l’administration…</div>';try{const data=await backend.adminGetData();if(location.hash!=='#admin'||currentUser!==user||!admin)return;main.innerHTML=`<div class="container dashboard"><div class="dashboard-head"><h1>Le bureau <em>de l’école.</em></h1><a href="#espace" class="btn outline small">Espace étudiant</a></div><div class="panel" id="demandes"><h3>Demandes & accès</h3><p id="admin-pending" role="status"></p><button type="button" class="text-link" id="enable-admin-notifications">Activer les alertes du navigateur</button> <button class="text-link" type="button" data-refresh>Actualiser les demandes</button><p>Contrôlez le module demandé, puis cliquez sur Autoriser. L’accès est manuel et aucun règlement n’est demandé sur le site.</p>${data.enrollments?.length?data.enrollments.map(e=>`<div class="lesson-row"><div><strong>${escape(e.displayName||e.email||e.userId||e.uid)}</strong><div class="meta">${escape(e.email||'')} · ${escape(courses.find(c=>c.id===e.courseId)?.title||e.courseId)} · ${escape(({pending:'En attente',active:'Actif',revoked:'Retiré'})[e.status]||e.status)}</div></div><div class="actions">${e.status!=='active'?`<button class="btn small" data-decision="active" data-id="${escape(e.id)}">Autoriser</button>`:''}${e.status!=='revoked'?`<button class="btn outline small" data-decision="revoked" data-id="${escape(e.id)}">${e.status==='pending'?'Refuser':'Retirer l’accès'}</button>`:''}</div></div>`).join(''):'<p>Aucune demande pour le moment.</p>'}</div>${adminStudentPanel(data.students)}<div class="panel"><h3>Catalogue vidéo</h3><p>Associez les 24 vidéos privées aux trois modules. Les leçons déjà enregistrées restent en place.</p><button type="button" class="btn small" id="initialize-catalog">Synchroniser les leçons vidéo</button><p role="status" id="catalog-feedback"></p></div><div class="panel"><h3>Publier ou modifier une leçon</h3><p class="meta">Déposez d’abord la vidéo dans le stockage privé de l’école. Indiquez ensuite l’identifiant fourni à l’import. Utilisez le même identifiant de leçon pour modifier une leçon.</p><form id="lesson-form"><div class="form-grid"><label>Module<select name="course">${courses.map(c=>`<option value="${c.id}">${c.title}</option>`).join('')}</select></label><label>Identifiant de la leçon<input name="id" required pattern="[a-z0-9-]+" placeholder="ex. genoise-classique" maxlength="80"></label><label>Titre<input name="title" required maxlength="200"></label><label>Partie du programme<input name="module" required maxlength="200"></label><label>Durée<input name="duration" required maxlength="80" placeholder="ex. 12 min"></label><label>Ordre<input name="order" type="number" required min="1" max="999" value="1"></label></div><label>Identifiant de la vidéo<input name="videoAssetId" required pattern="[a-zA-Z0-9_\\-]+" maxlength="128"></label><button class="btn" type="submit">Enregistrer la leçon</button><p role="status" id="admin-feedback"></p></form></div></div>`;const seed = $('#initialize-catalog');
 seed.onclick = async () => {
   const feedback = $('#catalog-feedback');
   seed.disabled = true;
@@ -547,7 +570,7 @@ $('#enable-admin-notifications').onclick = async e => {
     toast(permission === 'granted' ? 'Alertes activées pendant que le tableau de bord est ouvert.' : 'Les alertes restent visibles dans le tableau de bord.');
   } catch { toast('Les alertes restent visibles dans le tableau de bord.'); }
 };
-$('#lesson-form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('button');b.disabled=true;try{await backend.adminSaveLesson(f.get('course'),{id:f.get('id'),title:f.get('title'),order:Number(f.get('order')),module:f.get('module'),duration:f.get('duration'),videoAssetId:f.get('videoAssetId')});$('#admin-feedback').textContent='Leçon enregistrée.'}catch(err){$('#admin-feedback').textContent=errorMessage(err)}finally{b.disabled=false}}}catch(err){main.innerHTML=title('ADMINISTRATION','Chargement impossible.')+`<p class="container error">${errorMessage(err)}</p>`}}
+$('#lesson-form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('button');b.disabled=true;try{await backend.adminSaveLesson(f.get('course'),{id:f.get('id'),title:f.get('title'),order:Number(f.get('order')),module:f.get('module'),duration:f.get('duration'),videoAssetId:f.get('videoAssetId')});$('#admin-feedback').textContent='Leçon enregistrée.'}catch(err){$('#admin-feedback').textContent=errorMessage(err)}finally{b.disabled=false}}}catch(err){if(location.hash!=='#admin'||currentUser!==user||!admin)return;main.innerHTML=title('ADMINISTRATION','Chargement impossible.')+`<p class="container error">${errorMessage(err)}</p>`}}
 const legal={mentions:['MENTIONS LÉGALES','Informations sur l’éditeur.',`<h2>DULCES VICTORIA</h2><p>Entreprise de pâtisserie représentée par Mme RONINE WAKEU.</p><h2>Informations en cours de validation</h2><p>Dulces Victoria est située en Guinée équatoriale. Les coordonnées figurent sur la <a href="#contact">page Contact</a>. La raison sociale complète, le siège et l’immatriculation restent à confirmer.</p><h2>Hébergement et services</h2><p>Le site principal est hébergé par Hostinger. Il a été conçu par Leaders Marketing Agency. Les comptes, demandes d’accès et contenus pédagogiques utilisent Google Firebase lorsque ces services sont activés.</p><h2>Illustrations</h2><p>La photo de couverture est une illustration générée. Des photos d’illustration proviennent également d’Unsplash.</p>`],confidentialite:['CONFIDENTIALITÉ','Vos données, avec attention.',`<h2>Données nécessaires</h2><p>Lorsque la plateforme est activée, la création de compte utilise votre nom, votre téléphone, votre pays et votre adresse e-mail. Le mot de passe est géré par Firebase Authentication. Les demandes d’inscription, droits d’accès et leçons terminées sont enregistrés pour fournir le service de formation.</p><h2>Accès aux informations</h2><p>Vous accédez aux informations de votre propre compte. L’équipe autorisée de l’école peut examiner les demandes et gérer les accès. Les données sont traitées au moyen de Google Firebase et de l’hébergement Hostinger.</p><h2>Stockage sur votre appareil</h2><p>Firebase peut conserver une session d’authentification sur votre navigateur pour permettre la connexion. Aucun outil publicitaire ni mesure d’audience facultative n’est ajouté à cette version du site. Les images d’illustration sont chargées depuis Unsplash.</p><h2>Vos demandes</h2><p>Pour demander l’accès, la rectification ou la suppression de vos données, consulte la <a href="#contact">page Contact</a>. La durée de conservation et les modalités juridiques complètes restent à valider par DULCES VICTORIA.</p>`],conditions:['CONDITIONS D’ACCÈS','Apprendre dans un cadre clair.',`<h2>Programmes et disponibilité</h2><p>Le site présente trois programmes pour débutants. Les durées, dates d’ouverture, supports et modalités de paiement restent à confirmer par l’école. Un programme affiché ne signifie pas que toutes ses vidéos sont déjà publiées.</p><h2>Compte et accès</h2><p>Chaque apprenant dispose d’un compte personnel. La demande d’inscription est transmise à l’école. L’accès aux contenus nécessite une autorisation de l’équipe et peut être suspendu. Ne partagez pas vos identifiants.</p><h2>Aucun paiement sur cette version</h2><p>Aucun paiement n’est encaissé par le site. Une demande d’inscription ne constitue pas une commande payante. Les modalités de vente, de remboursement et d’accès dans le temps doivent être communiquées et acceptées avant toute vente.</p><h2>Contenus pédagogiques</h2><p>Les vidéos et ressources sont destinées à l’apprentissage personnel de l’utilisateur autorisé. Leur reproduction ou leur diffusion nécessite l’accord du titulaire des droits.</p><h2>Projet professionnel</h2><p>Les formations transmettent des techniques de pâtisserie. Aucun résultat commercial ni revenu n’est garanti. Les conditions complètes seront finalisées par l’éditeur avant l’ouverture commerciale.</p>`]};
 function contact(){
   return title('CONTACT','Contactez Dulces Victoria.','Guinée équatoriale')+`
@@ -655,13 +678,65 @@ function animateHomeFacts() {
   },{threshold:.35});
   factsObserver.observe(section);
 }
+let revealObserver;
+function observeReveals(root = main) {
+  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches
+      || CSS.supports('(animation-timeline: view()) and (animation-range: entry 0% entry 100%)')) return;
+  revealObserver ||= new IntersectionObserver(entries => {
+    for (const {target,isIntersecting} of entries) {
+      if (!isIntersecting) continue;
+      target.classList.add('reveal-arrived');
+      revealObserver.unobserve(target);
+    }
+  }, {rootMargin:'0px 0px -8% 0px'});
+  root.querySelectorAll('.head > *, .creation-card, #catalog > .card, .method > *, .home-countdown-grid > *, .review-layout > *, .course-detail > *, .faq-list > *, .contact-layout > *, .cta .container > *').forEach(target => {
+    if (target.getBoundingClientRect().top < innerHeight * .88) return;
+    target.classList.add('reveal-next');
+    revealObserver.observe(target);
+  });
+}
+
+const navigation = $('#navigation');
+const trainingMenu = $('.training-menu', navigation);
+const trainingSummary = $('summary', trainingMenu);
+const hoverMenu = matchMedia('(min-width: 781px) and (hover: hover) and (pointer: fine)');
+trainingMenu.addEventListener('pointerenter', event => {
+  if (event.pointerType === 'mouse' && hoverMenu.matches) trainingMenu.open = true;
+});
+trainingMenu.addEventListener('pointerleave', () => {
+  if (hoverMenu.matches && !trainingMenu.contains(document.activeElement)) trainingMenu.open = false;
+});
+trainingSummary.addEventListener('click',event => {
+  if (event.detail && hoverMenu.matches && trainingMenu.matches(':hover')) {
+    event.preventDefault();
+    trainingMenu.open = true;
+  }
+});
+trainingMenu.addEventListener('focusout',event => {
+  if (!trainingMenu.contains(event.relatedTarget) && !(hoverMenu.matches && trainingMenu.matches(':hover'))) trainingMenu.open = false;
+});
+document.addEventListener('click',event => {
+  if (event.target.closest('a.skip')) {
+    event.preventDefault();
+    main.focus({preventScroll:true});
+    main.scrollIntoView({behavior:'instant',block:'start'});
+    return;
+  }
+  if (!trainingMenu.contains(event.target) || event.target.closest('.training-menu a')) trainingMenu.open = false;
+});
+document.addEventListener('keydown',event => {
+  if (event.key !== 'Escape' || !trainingMenu.open) return;
+  trainingMenu.open = false;
+  if (trainingMenu.contains(document.activeElement)) trainingSummary.focus();
+});
+
 function render() {
-  const hash = location.hash;
-  const page = hash.startsWith('#formation/') ? '#formations' : hash || '#accueil';
-  document.querySelectorAll('#navigation a').forEach(link => {
-    if (link.hash === page) {
-      link.setAttribute('aria-current','page');
-    } else link.removeAttribute('aria-current');
+  revealObserver?.disconnect();
+  const page = location.hash || '#accueil';
+  trainingMenu.classList.toggle('training-current', page === '#formations' || page.startsWith('#formation/'));
+  navigation.querySelectorAll('a').forEach(link => {
+    if (link.hash === page) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
   });
   if (location.hash === '#admin-contenu') {
     modal.close();
@@ -687,6 +762,7 @@ function render() {
   if (Object.hasOwn(cmsLabels,route) && !Object.hasOwn(cmsChrome,route) && route!=='admin' && route!=='site' &&
     (route!=='espace' || (!authLoading && !currentUser))) applyEditorialPage(main,publishedSiteContent,route);
   animateHomeFacts();
+  observeReveals();
 }
 new MutationObserver(()=>{
   if (location.hash!=='#admin' || !currentUser || !admin) return;
@@ -710,9 +786,9 @@ setInterval(()=>{
   const countdown = main.querySelector('[data-home-countdown]:not([hidden])');
   if (countdown) updateCountdown(countdown);
 }, 1000);
-function applyFilters(){const results=courses.filter(c=>(filter==='all'||c.category===filter)&&`${c.title} ${c.short} ${c.groups.flat(2).join(' ')}`.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(search.normalize('NFD').replace(/[\u0300-\u036f]/g,'')));$('#catalog').innerHTML=results.length?results.map(card).join(''):'<p class="empty" role="status">Aucune formation ne correspond à votre recherche.</p>'}
+function applyFilters(){const results=courses.filter(c=>(filter==='all'||c.category===filter)&&`${c.title} ${c.short} ${c.groups.flat(2).join(' ')}`.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(search.normalize('NFD').replace(/[\u0300-\u036f]/g,'')));$('#catalog').innerHTML=results.length?results.map(card).join(''):'<p class="empty" role="status">Aucune formation ne correspond à votre recherche.</p>';observeReveals($('#catalog'))}
 document.addEventListener('click',async e=>{if(e.target.closest('[data-admin-retry]')){location.reload();return}const authButton=e.target.closest('[data-auth]');if(authButton){auth(authButton.dataset.auth);return}const en=e.target.closest('[data-enroll]');if(en){enroll(en.dataset.enroll);return}if(e.target.closest('[data-logout]')){try{await backend.logout();toast('Vous êtes déconnecté.')}catch(err){toast(errorMessage(err))}return}const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>{x.classList.toggle('active',x===f);x.setAttribute('aria-pressed',String(x===f))});applyFilters();return}if(e.target.closest('[data-refresh]'))render();const d=e.target.closest('[data-decision]');if(d){if(d.dataset.decision==='revoked'&&!confirm('Confirmer le retrait ou le refus de cet accès ?'))return;d.disabled=true;try{await backend.adminUpdateEnrollment(d.dataset.id,d.dataset.decision,initialCatalog());await adminPage();toast('Accès mis à jour.')}catch(err){toast(errorMessage(err));d.disabled=false}}});document.addEventListener('input',e=>{if(e.target.matches('.search')){search=e.target.value.toLocaleLowerCase('fr');applyFilters()}});
-$('.menu').onclick=()=>{const expanded=$('.menu').getAttribute('aria-expanded')==='true';$('.menu').setAttribute('aria-expanded',String(!expanded));$('.menu').setAttribute('aria-label',expanded?'Ouvrir le menu':'Fermer le menu');$('#navigation').classList.toggle('open',!expanded)};$('#account').onclick=()=>{if(currentUser)location.hash='espace';else auth('login')};window.addEventListener('hashchange',()=>{$('#navigation').classList.remove('open');$('.menu').setAttribute('aria-expanded','false');$('.menu').setAttribute('aria-label','Ouvrir le menu');render();window.scrollTo(0,0);main.focus({preventScroll:true})});$('#year').textContent=new Date().getFullYear();render();
+$('.menu').onclick=()=>{trainingMenu.open=false;const expanded=$('.menu').getAttribute('aria-expanded')==='true';$('.menu').setAttribute('aria-expanded',String(!expanded));$('.menu').setAttribute('aria-label',expanded?'Ouvrir le menu':'Fermer le menu');$('#navigation').classList.toggle('open',!expanded)};$('#account').onclick=()=>{if(currentUser)location.hash='espace';else auth('login')};window.addEventListener('hashchange',()=>{trainingMenu.open=false;$('#navigation').classList.remove('open');$('.menu').setAttribute('aria-expanded','false');$('.menu').setAttribute('aria-label','Ouvrir le menu');render();window.scrollTo(0,0);main.focus({preventScroll:true})});$('#year').textContent=new Date().getFullYear();render();
 try {
   ready = await backend.backendReady();
   if (ready) {
