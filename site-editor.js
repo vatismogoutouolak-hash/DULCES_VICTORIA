@@ -309,7 +309,7 @@ export async function mountSiteEditor(target, opts) {
   function control(label, value, setter, kind='text', max=10000) {
     const labelNode = document.createElement('label');
     const input = document.createElement(kind === 'textarea' ? 'textarea' : 'input');
-    input.type = kind === 'color' ? 'color' : 'text';
+    if (kind !== 'textarea') input.type = kind === 'color' ? 'color' : 'text';
     input.value = value || '';
     input.maxLength = max;
     input.oninput = () => setter(input.value);
