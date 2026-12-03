@@ -128,7 +128,7 @@ function applySections(root, sections, edits) {
   }
 }
 
-const defaultCountdownDeadline = '2026-12-07T10:00';
+const defaultCountdownDeadline = '2026-12-04T08:16';
 const countdownDateFormat = new Intl.DateTimeFormat('fr-FR', {
   dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Malabo'
 });
@@ -143,10 +143,11 @@ function countdownDeadline(value) {
 
 export function updateCountdown(section, now = Date.now()) {
   const deadline = countdownDeadline(section.dataset.deadline);
-  const remaining = Math.ceil((deadline - now) / 1000);
+  const remaining = section.dataset.pausedRemaining === '' || section.dataset.pausedRemaining === undefined
+    ? Math.ceil((deadline - now) / 1000) : Number(section.dataset.pausedRemaining);
   section.hidden = !(remaining > 0);
-  if (section.hidden || section.dataset.paused === "true") return;
-  const values = [Math.floor(remaining / 86400), Math.floor(remaining / 3600) % 24,
+  if (section.hidden) return;
+  const values = [Math.floor(remaining / 3600),
     Math.floor(remaining / 60) % 60, remaining % 60];
   section.querySelectorAll('[data-countdown-unit]').forEach((node, index) => {
     const value = String(values[index]).padStart(2, '0');
@@ -164,19 +165,17 @@ function configureCountdown(root, edits) {
   if (!section) return;
   const countdown = map(edits.countdown);
   section.dataset.deadline = section.hidden || countdown.enabled === false ? '' : (countdown.deadline ?? defaultCountdownDeadline);
+  const paused = section.dataset.deadline && Number.isSafeInteger(countdown.pausedRemaining)
+    && countdown.pausedRemaining > 0;
+  section.dataset.pausedRemaining = paused ? String(countdown.pausedRemaining) : '';
   const deadline = countdownDeadline(section.dataset.deadline);
-  if (Number.isFinite(deadline)) {
+  const caption = section.querySelector('[data-countdown-caption]');
+  caption.hidden = paused;
+  if (!paused && Number.isFinite(deadline)) {
     const date = section.querySelector('[data-countdown-date]');
     date.dateTime = new Date(deadline).toISOString();
     date.textContent = countdownDateFormat.format(deadline);
   }
-  const pause = section.querySelector('[data-countdown-pause]');
-  if (pause) pause.onclick = () => {
-    const paused = section.dataset.paused !== 'true';
-    section.dataset.paused = String(paused);
-    pause.textContent = paused ? 'Reprendre le compteur' : 'Mettre le compteur en pause';
-    if (!paused) updateCountdown(section);
-  };
   updateCountdown(section);
 }
 
@@ -398,6 +397,7 @@ export async function mountSiteEditor(target, opts) {
     if (active === 'accueil') {
       const countdown = map(data.countdown);
       const box = group('Compte à rebours');
+      box.open = true;
       const enabled = document.createElement('label');
       const toggle = document.createElement('input');
       toggle.type = 'checkbox';
@@ -408,9 +408,30 @@ export async function mountSiteEditor(target, opts) {
       const date = document.createElement('input');
       date.type = 'datetime-local';
       date.value = countdown.deadline ?? defaultCountdownDeadline;
-      date.oninput = () => record({countdown:{...map(selected().countdown), deadline:date.value}});
+      date.oninput = () => record({countdown:{...map(selected().countdown), deadline:date.value, pausedRemaining:null}});
       deadline.append('Échéance (heure de Guinée équatoriale)', date);
-      box.append(enabled, deadline);
+      const malaboInput = milliseconds => new Date(milliseconds + 3600000).toISOString().slice(0,16);
+      function timerButton(label, action) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn outline small';
+        button.textContent = label;
+        button.onclick = () => { action(map(selected().countdown)); draw(); };
+        return button;
+      }
+      const restart = timerButton('Relancer pour 16 heures', settings =>
+        record({countdown:{...settings, enabled:true, pausedRemaining:null,
+          deadline:malaboInput(Date.now() + 16 * 3600000)}}));
+      const pause = timerButton(countdown.pausedRemaining ? 'Reprendre le compteur' : 'Mettre le compteur en pause', settings => {
+        if (settings.pausedRemaining) {
+          record({countdown:{...settings, pausedRemaining:null,
+            deadline:malaboInput(Date.now() + settings.pausedRemaining * 1000)}});
+        } else {
+          const remaining = Math.ceil((countdownDeadline(settings.deadline ?? defaultCountdownDeadline) - Date.now()) / 1000);
+          if (remaining > 0) record({countdown:{...settings, pausedRemaining:remaining}});
+        }
+      });
+      box.append(enabled, deadline, restart, ' ', pause);
     }
     for (const [kind,label] of [['text','Textes'],['href','Liens'],['src','Images'],['srcset','Images mobiles']]) {
       const selectedFields = snapshot.fields.filter(field => field.kind === kind);

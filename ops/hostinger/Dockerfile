@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY index.html style.css app.js backend.js site-editor.js cover.webp cover-mobile.webp ./
+COPY creations ./creations
 COPY scripts/build.mjs ./scripts/build.mjs
 RUN node scripts/build.mjs
 

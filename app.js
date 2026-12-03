@@ -1,6 +1,6 @@
 import * as backend from './backend.js';
 import {applyEditorialPage, applyGlobalContent, mountSiteEditor, updateCountdown} from './site-editor.js';
-const $=(s,r=document)=>r.querySelector(s);const main=$('#main'),modal=$('#modal'),content=$('#modal-content');let currentUser=null,admin=false,ready=false,lastFocus=null,filter='all',search='';
+const $=(s,r=document)=>r.querySelector(s);const main=$('#main'),modal=$('#modal'),content=$('#modal-content');let currentUser=null,admin=false,adminCheckFailed=false,authLoading=true,ready=false,lastFocus=null,filter='all',search='';
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const genoises=['Génoise classique','Génoise au chocolat','Génoise à l’eau','Génoise au beurre'];
 export const courses=[{id:'chantilly',number:'01',category:'cakes',title:'Le gâteau d’anniversaire à la chantilly',short:'Des bases simples pour vos premiers gâteaux et des finitions qui font la différence.',image:'photo-1578985545062-69928b1d9587',alt:'Gâteau d’anniversaire décoré à la crème',groups:[['4 types de génoise',genoises],['3 types de chantilly',['Chantilly classique','Chantilly au chocolat','Chantilly stable, résistante à la chaleur']],['Décoration',['Décorer un gâteau en chantilly avec de la pâte à sucre']]],count:8},{id:'creme-au-beurre',number:'02',category:'cakes',title:'Le gâteau d’anniversaire à la crème au beurre',short:'Apprenez à réaliser vos génoises et à travailler trois crèmes au beurre pour des créations soignées.',image:'photo-1535141192574-5d4897c12636',alt:'Gâteau à étages décoré avec soin',groups:[['4 types de génoise',genoises],['3 types de crème au beurre',['Crème au beurre américaine','Crème au beurre à la meringue suisse','Crème au beurre au chocolat blanc, résistante à la chaleur, pour faciliter le transport']]],count:7},{id:'gateaux-en-pot',number:'03',category:'commerce',title:'Gâteaux en pot & biscuits',short:'Des recettes accessibles pour préparer une offre gourmande et démarrer votre activité avec un petit budget.',image:'photo-1499636136210-6f4ee915583e',alt:'Cookies aux pépites de chocolat',groups:[['Les gâteaux',['Génoise classique','Génoise au chocolat','Gâteau red velvet']],['Les crèmes',['Chantilly classique','Chantilly au chocolat','Chantilly en poudre','Crème au fromage pour le red velvet']],['Montage & biscuits',['Sirop et montage des cups','Biscuits au beurre','Cookies aux pépites de chocolat','Madeleines']]],count:11}];
@@ -52,28 +52,47 @@ const unavailable='<div class="notice">Les inscriptions en ligne seront ouvertes
 const price = '<div class="course-price"><strong>19 990 FCFA</strong><del>50 000 FCFA</del><span class="tag">−60 %</span></div>';
 function card(c){return `<article class="card"><a class="card-image" href="#formation/${c.id}" aria-label="Découvrir ${escape(c.title)}"><img src="${photo(c.image,800)}" alt="${c.alt}" loading="lazy" width="800" height="560"><span class="tag">MODULE ${c.number} · DÉBUTANT</span></a><div class="card-body"><span class="eyebrow">${c.count} thèmes au programme</span><h3><a href="#formation/${c.id}">${c.title}</a></h3><p>${c.short}</p><div class="card-bottom">${price}<div class="actions"><a class="btn outline small" href="#formation/${c.id}">Voir le programme</a><button class="btn small" data-enroll="${c.id}">M’inscrire</button></div></div></div></article>`}
 function catalog(home=false){return `<section class="section container"><div class="head"><div><p class="eyebrow">FORMATIONS VIDÉO</p><h2>Apprendre la pâtisserie</h2></div><p>Trois modules vidéo pour débuter en pâtisserie. Découvrez le programme de chaque formation.</p></div>${home?'':`<div class="catalog-tools"><div class="filters" role="group" aria-label="Catégories"><button class="filter active" data-filter="all" aria-pressed="true">Toutes les formations</button><button class="filter" data-filter="cakes" aria-pressed="false">Gâteaux d’anniversaire</button><button class="filter" data-filter="commerce" aria-pressed="false">Pots & biscuits</button></div><input class="search" type="search" aria-label="Rechercher une formation" placeholder="Rechercher une formation…"></div>`}<div class="cards" id="catalog">${courses.map(card).join('')}</div><p class="meta" style="margin-top:20px">Programme validé · Photos d’illustration. Accès aux vidéos après validation.</p></section>`}
-// Add only client-approved creations here. Images describe the actual products.
 const creations = [
-  // { name: '', description: '', image: '', alt: '' },
+  ['0031', 'Mariage ivoire et or', 'Un gâteau à étages ivoire avec initiales dorées, décor floral et figurine de mariés.', 570, 960],
+  ['0041', 'Couronne et roses', 'Une couronne dorée, des roses poudrées et un médaillon encadrent le nombre de votre anniversaire.', 658, 930],
+  ['0030', 'Guitare électrique', 'Une guitare rouge et blanche sculptée en gâteau, avec manche, cordes et détails noirs.', 960, 567],
+  ['0027', 'Anniversaire ivoire et perles', 'Deux étages ivoire avec perles, lettrage doré et voilage décoratif pour un anniversaire.', 590, 960],
+  ['0028', 'Anniversaire fleuri', 'Un grand chiffre décoré d’orchidées roses et un cadeau doré sur une base aux nuances mauves.', 709, 960],
+  ['0036', 'Anniversaire pop', 'Un gâteau rose et rectangulaire, orné d’étoiles et de visuels pour une fête sur le thème de la K-pop.', 960, 770],
+  ['0039', 'Couronne bleu et or', 'Une pièce ronde bleu ciel, parée de rangées de perles et surmontée d’une couronne dorée.', 960, 808],
+  ['0040', 'Stade de football', 'Une maquette de stade en gâteau avec tribunes bleues et détails de façade, pensée pour les passionnés de football.', 960, 689],
+  ['0043', 'Burger en trompe-l’œil', 'Un gâteau sculpté en burger géant avec pain au sésame, garnitures colorées et superposition réaliste.', 886, 955],
+  ['0044', 'Bouquet brun et or', 'Un bouquet de roses dans les tons chocolat, avec drapé, petites touches dorées et ruban à la base.', 704, 960],
+  ['0045', 'Pièce commémorative', 'Un grand gâteau rectangulaire avec bordure blanche, tricolore et chiffres commémoratifs.', 960, 704],
+  ['0048', 'Anniversaire féerique', 'Un gâteau à étages aux couleurs pastel, avec un personnage et un chiffre personnalisable.', 652, 960],
 ];
 
 function pastryGallery(headingTag = 'h2'){
-  const cards = creations.map(({ name, description, image, alt }) => `
-    <article class="card">
-      <img src="${escape(image)}" alt="${escape(alt)}" loading="lazy" width="800" height="600">
-      <div class="card-body">
-        <h3>${escape(name)}</h3>
-        <p>${escape(description)}</p>
-      </div>
-    </article>`).join('');
+  const full = headingTag === 'h1';
+  const featured = full ? creations : creations.slice(0, 3);
+  const cards = featured.map(([id, name, description, width, height]) => {
+    const image = `/creations/gateau-${id}.webp`;
+    const message = encodeURIComponent(`Bonjour Dulces Victoria, je souhaite un devis pour un gâteau inspiré de votre création « ${name} ». Pouvez-vous me renseigner ?`);
+    return `
+      <article class="card creation-card">
+        <a class="creation-photo" href="${image}" target="_blank" rel="noopener noreferrer" aria-label="Agrandir la photo du gâteau ${escape(name)}">
+          <img src="${image}" alt="${escape(name)}" loading="lazy" decoding="async" width="${width}" height="${height}">
+        </a>
+        <div class="card-body">
+          <h3>${escape(name)}</h3>
+          <p>${escape(description)}</p>
+          <a class="btn outline small" href="https://wa.me/240555250967?text=${message}" target="_blank" rel="noopener noreferrer" aria-label="Demander un devis sur WhatsApp pour ${escape(name)}">Demander un devis sur WhatsApp</a>
+        </div>
+      </article>`;
+  }).join('');
 
   return `<section class="container section pastry-gallery" aria-labelledby="creations-title">
-    <${headingTag} id="creations-title">Nos créations pâtissières</${headingTag}>
-    ${cards ? `<div class="cards">${cards}</div>` : `
-      <div class="pastry-placeholder">
-        <p>Gâteaux d’anniversaire, gâteaux de fête et pâtisseries pour vos événements.</p>
-        <a class="btn outline" href="#contact">Parler de ma commande</a>
-      </div>`}
+    <div class="head">
+      <${headingTag} id="creations-title">Nos créations pâtissières</${headingTag}>
+      <p>Découvrez des gâteaux réalisés par Dulces Victoria en Guinée équatoriale. Choisissez une création et contactez-nous pour l’adapter à votre événement.</p>
+    </div>
+    <div class="cards creation-grid">${cards}</div>
+    ${full ? '' : '<a class="btn creation-more" href="#creations">Voir toutes nos créations</a>'}
   </section>`;
 }
 
@@ -111,12 +130,11 @@ function home(){
       </div>
       <div data-cms-exclude>
         <div class="countdown-time" role="timer" aria-label="Temps restant avant la fin de l’offre">
-          <div><span data-countdown-unit>00</span><small>Jours</small></div>
           <div><span data-countdown-unit>00</span><small>Heures</small></div>
           <div><span data-countdown-unit>00</span><small>Minutes</small></div>
           <div><span data-countdown-unit>00</span><small>Secondes</small></div>
         </div>
-        <p class="countdown-date">Jusqu’au <time data-countdown-date></time><span> · Heure de Guinée équatoriale</span></p><button class="countdown-pause" data-countdown-pause type="button">Mettre le compteur en pause</button>
+        <p class="countdown-date" data-countdown-caption>Jusqu’au <time data-countdown-date></time><span> · Heure de Guinée équatoriale</span></p>
       </div>
     </div>
   </section>
@@ -320,7 +338,16 @@ async function connectPending(user) {
     else unsubscribe();
   } catch (error) { console.warn('Demandes indisponibles', error.code); }
 }
-async function adminPage(){if(!currentUser||!admin){main.innerHTML=title('ADMINISTRATION','Accès réservé.')+`<div class="container section"><p>Cette page est réservée à l’équipe autorisée de DULCES VICTORIA.</p>${currentUser?'<a class="btn" href="#espace">Mon espace</a>':'<button class="btn" data-auth="login">Connexion administrateur</button>'}</div>`;return}main.innerHTML='<div class="loading">Chargement de l’administration…</div>';try{const data=await backend.adminGetData();if(location.hash!=='#admin')return;main.innerHTML=`<div class="container dashboard"><div class="dashboard-head"><h1>Le bureau <em>de l’école.</em></h1><a href="#espace" class="btn outline small">Espace étudiant</a></div><div class="panel" id="demandes"><h3>Demandes & accès</h3><p id="admin-pending" role="status"></p><button type="button" class="text-link" id="enable-admin-notifications">Activer les alertes du navigateur</button> <button class="text-link" type="button" data-refresh>Actualiser les demandes</button><p>Contrôlez le module demandé, puis cliquez sur Autoriser. L’accès est manuel et aucun règlement n’est demandé sur le site.</p>${data.enrollments?.length?data.enrollments.map(e=>`<div class="lesson-row"><div><strong>${escape(e.displayName||e.email||e.userId||e.uid)}</strong><div class="meta">${escape(e.email||'')} · ${escape(courses.find(c=>c.id===e.courseId)?.title||e.courseId)} · ${escape(({pending:'En attente',active:'Actif',revoked:'Retiré'})[e.status]||e.status)}</div></div><div class="actions">${e.status!=='active'?`<button class="btn small" data-decision="active" data-id="${escape(e.id)}">Autoriser</button>`:''}${e.status!=='revoked'?`<button class="btn outline small" data-decision="revoked" data-id="${escape(e.id)}">${e.status==='pending'?'Refuser':'Retirer l’accès'}</button>`:''}</div></div>`).join(''):'<p>Aucune demande pour le moment.</p>'}</div><div class="panel"><h3>Catalogue vidéo</h3><p>Associez les 24 vidéos privées aux trois modules. Les leçons déjà enregistrées restent en place.</p><button type="button" class="btn small" id="initialize-catalog">Synchroniser les leçons vidéo</button><p role="status" id="catalog-feedback"></p></div><div class="panel"><h3>Publier ou modifier une leçon</h3><p class="meta">Déposez d’abord la vidéo dans le stockage privé de l’école. Indiquez ensuite l’identifiant fourni à l’import. Utilisez le même identifiant de leçon pour modifier une leçon.</p><form id="lesson-form"><div class="form-grid"><label>Module<select name="course">${courses.map(c=>`<option value="${c.id}">${c.title}</option>`).join('')}</select></label><label>Identifiant de la leçon<input name="id" required pattern="[a-z0-9-]+" placeholder="ex. genoise-classique" maxlength="80"></label><label>Titre<input name="title" required maxlength="200"></label><label>Partie du programme<input name="module" required maxlength="200"></label><label>Durée<input name="duration" required maxlength="80" placeholder="ex. 12 min"></label><label>Ordre<input name="order" type="number" required min="1" max="999" value="1"></label></div><label>Identifiant de la vidéo<input name="videoAssetId" required pattern="[a-zA-Z0-9_\\-]+" maxlength="128"></label><button class="btn" type="submit">Enregistrer la leçon</button><p role="status" id="admin-feedback"></p></form></div></div>`;const seed = $('#initialize-catalog');
+function adminGate() {
+  if (authLoading) return '<div class="loading" role="status">Vérification de votre session…</div>';
+  if (adminCheckFailed || !ready) {
+    return title('ADMINISTRATION','Vérification momentanément indisponible.') +
+      '<div class="container section"><button class="btn" data-admin-retry>Réessayer</button></div>';
+  }
+  return title('ADMINISTRATION',currentUser ? 'Accès réservé.' : 'Connexion administrateur') +
+    `<div class="container section"><p>${currentUser ? 'Ce compte ne dispose pas des droits administrateur. Déconnectez-vous pour utiliser votre compte administrateur.' : 'Connectez-vous avec votre compte administrateur Dulces Victoria.'}</p>${currentUser ? '<button class="btn" data-logout>Changer de compte</button>' : '<button class="btn" data-auth="login">Se connecter</button>'}</div>`;
+}
+async function adminPage(){if(!currentUser||!admin){main.innerHTML=adminGate();return}main.innerHTML='<div class="loading">Chargement de l’administration…</div>';try{const data=await backend.adminGetData();if(location.hash!=='#admin')return;main.innerHTML=`<div class="container dashboard"><div class="dashboard-head"><h1>Le bureau <em>de l’école.</em></h1><a href="#espace" class="btn outline small">Espace étudiant</a></div><div class="panel" id="demandes"><h3>Demandes & accès</h3><p id="admin-pending" role="status"></p><button type="button" class="text-link" id="enable-admin-notifications">Activer les alertes du navigateur</button> <button class="text-link" type="button" data-refresh>Actualiser les demandes</button><p>Contrôlez le module demandé, puis cliquez sur Autoriser. L’accès est manuel et aucun règlement n’est demandé sur le site.</p>${data.enrollments?.length?data.enrollments.map(e=>`<div class="lesson-row"><div><strong>${escape(e.displayName||e.email||e.userId||e.uid)}</strong><div class="meta">${escape(e.email||'')} · ${escape(courses.find(c=>c.id===e.courseId)?.title||e.courseId)} · ${escape(({pending:'En attente',active:'Actif',revoked:'Retiré'})[e.status]||e.status)}</div></div><div class="actions">${e.status!=='active'?`<button class="btn small" data-decision="active" data-id="${escape(e.id)}">Autoriser</button>`:''}${e.status!=='revoked'?`<button class="btn outline small" data-decision="revoked" data-id="${escape(e.id)}">${e.status==='pending'?'Refuser':'Retirer l’accès'}</button>`:''}</div></div>`).join(''):'<p>Aucune demande pour le moment.</p>'}</div><div class="panel"><h3>Catalogue vidéo</h3><p>Associez les 24 vidéos privées aux trois modules. Les leçons déjà enregistrées restent en place.</p><button type="button" class="btn small" id="initialize-catalog">Synchroniser les leçons vidéo</button><p role="status" id="catalog-feedback"></p></div><div class="panel"><h3>Publier ou modifier une leçon</h3><p class="meta">Déposez d’abord la vidéo dans le stockage privé de l’école. Indiquez ensuite l’identifiant fourni à l’import. Utilisez le même identifiant de leçon pour modifier une leçon.</p><form id="lesson-form"><div class="form-grid"><label>Module<select name="course">${courses.map(c=>`<option value="${c.id}">${c.title}</option>`).join('')}</select></label><label>Identifiant de la leçon<input name="id" required pattern="[a-z0-9-]+" placeholder="ex. genoise-classique" maxlength="80"></label><label>Titre<input name="title" required maxlength="200"></label><label>Partie du programme<input name="module" required maxlength="200"></label><label>Durée<input name="duration" required maxlength="80" placeholder="ex. 12 min"></label><label>Ordre<input name="order" type="number" required min="1" max="999" value="1"></label></div><label>Identifiant de la vidéo<input name="videoAssetId" required pattern="[a-zA-Z0-9_\\-]+" maxlength="128"></label><button class="btn" type="submit">Enregistrer la leçon</button><p role="status" id="admin-feedback"></p></form></div></div>`;const seed = $('#initialize-catalog');
 seed.onclick = async () => {
   const feedback = $('#catalog-feedback');
   seed.disabled = true;
@@ -407,12 +434,20 @@ function cmsTemplate(route) {
   return '';
 }
 function render() {
+  const hash = location.hash;
+  const page = hash.startsWith('#formation/') ? '#formations' : hash || '#accueil';
+  document.querySelectorAll('#navigation a').forEach(link => {
+    if (link.hash === page || (link.hash === '#admin' && hash === '#admin-contenu')) {
+      link.setAttribute('aria-current','page');
+    } else link.removeAttribute('aria-current');
+  });
+  $('#navigation-admin').hidden = !admin;
   if (location.hash === '#admin-contenu') {
     modal.close();
     clearPlayer();
     document.title = 'Éditeur du site — DULCES VICTORIA';
     if (!currentUser || !admin) {
-      main.innerHTML = title('ADMINISTRATION','Accès réservé.') + '<div class="container section"><a class="btn" href="#admin">Retour à l’administration</a></div>';
+      main.innerHTML = adminGate();
       return;
     }
     main.innerHTML = '<div class="container dashboard"><div class="dashboard-head"><h1>Contenu du site</h1><a class="btn outline small" href="#admin">Retour à l’administration</a></div><section class="panel" id="site-editor"></section></div>';
@@ -454,6 +489,28 @@ setInterval(()=>{
   if (countdown) updateCountdown(countdown);
 }, 1000);
 function applyFilters(){const results=courses.filter(c=>(filter==='all'||c.category===filter)&&`${c.title} ${c.short} ${c.groups.flat(2).join(' ')}`.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(search.normalize('NFD').replace(/[\u0300-\u036f]/g,'')));$('#catalog').innerHTML=results.length?results.map(card).join(''):'<p class="empty" role="status">Aucune formation ne correspond à votre recherche.</p>'}
-document.addEventListener('click',async e=>{const authButton=e.target.closest('[data-auth]');if(authButton){auth(authButton.dataset.auth);return}const en=e.target.closest('[data-enroll]');if(en){enroll(en.dataset.enroll);return}if(e.target.closest('[data-logout]')){try{await backend.logout();toast('Vous êtes déconnecté.')}catch(err){toast(errorMessage(err))}return}const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>{x.classList.toggle('active',x===f);x.setAttribute('aria-pressed',String(x===f))});applyFilters();return}const l=e.target.closest('[data-open-course]');if(l){showLessons(l.dataset.openCourse);return}if(e.target.closest('[data-refresh]'))render();const d=e.target.closest('[data-decision]');if(d){if(d.dataset.decision==='revoked'&&!confirm('Confirmer le retrait ou le refus de cet accès ?'))return;d.disabled=true;try{await backend.adminUpdateEnrollment(d.dataset.id,d.dataset.decision,initialCatalog());await adminPage();toast('Accès mis à jour.')}catch(err){toast(errorMessage(err));d.disabled=false}}});document.addEventListener('input',e=>{if(e.target.matches('.search')){search=e.target.value.toLocaleLowerCase('fr');applyFilters()}});
+document.addEventListener('click',async e=>{if(e.target.closest('[data-admin-retry]')){location.reload();return}const authButton=e.target.closest('[data-auth]');if(authButton){auth(authButton.dataset.auth);return}const en=e.target.closest('[data-enroll]');if(en){enroll(en.dataset.enroll);return}if(e.target.closest('[data-logout]')){try{await backend.logout();toast('Vous êtes déconnecté.')}catch(err){toast(errorMessage(err))}return}const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>{x.classList.toggle('active',x===f);x.setAttribute('aria-pressed',String(x===f))});applyFilters();return}const l=e.target.closest('[data-open-course]');if(l){showLessons(l.dataset.openCourse);return}if(e.target.closest('[data-refresh]'))render();const d=e.target.closest('[data-decision]');if(d){if(d.dataset.decision==='revoked'&&!confirm('Confirmer le retrait ou le refus de cet accès ?'))return;d.disabled=true;try{await backend.adminUpdateEnrollment(d.dataset.id,d.dataset.decision,initialCatalog());await adminPage();toast('Accès mis à jour.')}catch(err){toast(errorMessage(err));d.disabled=false}}});document.addEventListener('input',e=>{if(e.target.matches('.search')){search=e.target.value.toLocaleLowerCase('fr');applyFilters()}});
 $('.menu').onclick=()=>{const expanded=$('.menu').getAttribute('aria-expanded')==='true';$('.menu').setAttribute('aria-expanded',String(!expanded));$('#navigation').classList.toggle('open',!expanded)};$('#account').onclick=()=>{if(currentUser)location.hash='espace';else auth('login')};window.addEventListener('hashchange',()=>{$('#navigation').classList.remove('open');$('.menu').setAttribute('aria-expanded','false');render();window.scrollTo(0,0);main.focus({preventScroll:true})});$('#year').textContent=new Date().getFullYear();render();
-try{ready=await backend.backendReady();if(ready)await backend.watchAuth((user,meta={})=>{if (currentUser!==user) stopWatchingStudent();currentUser=user;admin=Boolean(meta.isAdmin);void connectPending(user);$('#account').textContent=user?'Mon espace ↗':'Connexion ↗';if(['#espace','#inscription','#admin','#admin-contenu','#contact'].includes(location.hash))render()})}catch(err){console.error('Backend unavailable:',err?.code||err?.message)}
+try {
+  ready = await backend.backendReady();
+  if (ready) {
+    await backend.watchAuth((user, meta = {}) => {
+      authLoading = false;
+      if (currentUser !== user) stopWatchingStudent();
+      currentUser = user;
+      admin = Boolean(meta.isAdmin);
+      adminCheckFailed = Boolean(meta.adminCheckFailed);
+      void connectPending(user);
+      $('#navigation-admin').hidden = !admin;
+      $('#account').textContent = user ? 'Mon espace ↗' : 'Connexion ↗';
+      if (['#espace','#inscription','#admin','#admin-contenu','#contact'].includes(location.hash)) render();
+    });
+  }
+} catch (error) {
+  console.error('Backend unavailable:', error?.code || error?.message);
+  ready = false;
+}
+if (!ready) {
+  authLoading = false;
+  if (['#admin','#admin-contenu'].includes(location.hash)) render();
+}

@@ -38,11 +38,15 @@ export async function watchAuth(callback) {
   const s = await setup;
   return s.auth.onAuthStateChanged(s.a, async user => {
     let admin = false;
+    let adminCheckFailed = false;
     if (user) {
       try { admin = await isActiveAdmin(s, user); }
-      catch (error) { console.warn('Vérification des droits différée', error.code); }
+      catch (error) {
+        adminCheckFailed = true;
+        console.warn('Vérification des droits différée', error.code);
+      }
     }
-    if (s.a.currentUser === user) callback(user, { isAdmin: admin });
+    if (s.a.currentUser === user) callback(user, { isAdmin: admin, adminCheckFailed });
   });
 }
 function profileDetails(form) {

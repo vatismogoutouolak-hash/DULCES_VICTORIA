@@ -82,7 +82,7 @@ export function createServer({publicRoot=resolve(ROOT,'public')}={}){
       }
       if(!['GET','HEAD'].includes(req.method)){res.setHeader('Allow','GET, HEAD');return res.status(405).end();}
       if(LEGACY.has(path)){res.setHeader('Location', '/' + LEGACY.get(path));return res.status(302).end();}
-      const name=PUBLIC.get(path);if(!name)return res.status(404).end();
+      const name=PUBLIC.get(path) ?? (/^\/creations\/gateau-00(?:27|28|30|31|36|39|40|41|43|44|45|48)\.webp$/.test(path) ? path.slice(1) : null);if(!name)return res.status(404).end();
       const root=await realpath(publicRoot),file=await realpath(resolve(root,name)),rel=relative(root,file);
       if(!rel || rel.startsWith(`..${sep}`)||rel==='..'||isAbsolute(rel))return res.status(404).end();
       const info=await stat(file);if(!info.isFile())return res.status(404).end();

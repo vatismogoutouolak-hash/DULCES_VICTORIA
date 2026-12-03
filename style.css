@@ -15,20 +15,29 @@
 .pastry-gallery {
   padding-block: clamp(36px, 5vw, 68px);
 }
-.pastry-placeholder {
-  display: grid;
-  min-height: 160px;
-  place-content: center;
-  justify-items: center;
-  gap: 16px;
-  padding: 24px;
-  text-align: center;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 18px;
+.pastry-gallery .head { margin-bottom: 24px; }
+.pastry-gallery .head h1 { font-size: clamp(2.4rem, 5vw, 4.5rem); }
+.pastry-gallery .head p { margin-bottom: 0; }
+.creation-grid { gap: clamp(12px, 2vw, 24px); }
+.creation-grid .card:last-child { grid-column: auto; max-width: none; }
+.creation-photo {
+  display: block;
+  position: relative;
+  aspect-ratio: 5 / 4;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 40%, #f9f3ec, #e8ddcf);
 }
-.pastry-placeholder p {
-  margin: 0;
+.creation-photo:focus-visible { outline-offset: -5px; }
+.creation-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.creation-card h3 { margin-top: 0; }
+.creation-card .btn { align-self: flex-start; margin-top: auto; min-height: 44px; }
+.creation-more { margin-top: 22px; }
+@media (max-width: 480px) {
+  .creation-photo { aspect-ratio: 4 / 3; }
 }
 .pastry-training {
   background: #f2eade;
@@ -294,7 +303,6 @@
 .home-countdown .countdown-time > div { display:grid; align-content:center; min-height:clamp(64px,10vw,100px); padding:8px 2px; border-color:#a1795d; border-radius:12px; background:#fff3e80f; }
 .home-countdown .countdown-time span { color:#fff9ef; font-size:clamp(1.35rem,3.8vw,2.85rem); font-weight:650; letter-spacing:-.045em; }
 .home-countdown .countdown-time small { margin-top:4px; }
-.countdown-pause { color:#fff9ef; padding:10px 0; min-height:44px; border:0; background:none; text-decoration:underline; text-underline-offset:3px; }
 .home-countdown :focus-visible { outline-color:#fff9ef; }
 @media (max-width:760px) { .home-countdown-grid { grid-template-columns:minmax(0,1fr); } }
 @media (prefers-reduced-motion:no-preference) {
@@ -308,3 +316,12 @@
   }
 }
 @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+
+#navigation a[aria-current="page"] {
+  color: var(--terra);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: .45em;
+}
+#navigation-admin[hidden] { display: none; }
+.home-countdown .countdown-time { grid-template-columns: repeat(3, minmax(0, 1fr)); }
