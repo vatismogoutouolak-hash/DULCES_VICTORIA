@@ -253,7 +253,7 @@ export async function adminGetData() {
   const profiles = new Map(users.docs.map(doc => [doc.id, doc.data()]));
   return {
     students: [...profiles].filter(([uid, profile]) => uid !== s.user.uid && profile.role === 'student')
-      .map(([, { name, email, status, createdAt }]) => ({ name, email, status, createdAt })),
+      .map(([uid, { name, email, status, createdAt }]) => ({ uid, name, email, status, createdAt })),
     enrollments: enrollments.map(enrollment => {
       const profile = profiles.get(enrollment.userId);
       return { ...enrollment, displayName: profile?.name, email: profile?.email };
@@ -289,6 +289,36 @@ export async function adminUpdateEnrollment(id, status, catalog) {
     return status;
   });
 }
+export async function adminGrantEnrollment(uid, courseId, catalog) {
+  courseCheck(courseId);
+  if (typeof uid !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw new Error('Étudiant invalide.');
+  const s = await adminServices();
+  if (uid === s.user.uid) throw new Error('Sélectionnez un compte étudiant.');
+  const entry = catalog.find(item => item.id === courseId);
+  if (entry) await ensureCourse(s,entry);
+
+  const profile = s.db.doc(s.d,'users',uid);
+  const course = s.db.doc(s.d,'courses',courseId);
+  const enrollment = s.db.doc(s.d,'enrollments',`${uid}_${courseId}`);
+  await s.db.runTransaction(s.d,async transaction => {
+    const [userDoc,courseDoc,enrollmentDoc] = await Promise.all([
+      transaction.get(profile),transaction.get(course),transaction.get(enrollment)
+    ]);
+    if (userDoc.data()?.status !== 'active' || userDoc.data()?.role !== 'student') {
+      throw Object.assign(new Error('Profil inactif'),{code:'student-inactive'});
+    }
+    if (courseDoc.data()?.status !== 'published') {
+      throw Object.assign(new Error('Module indisponible'),{code:'course-not-published'});
+    }
+    const updatedAt = s.db.serverTimestamp();
+    if (!enrollmentDoc.exists()) {
+      transaction.set(enrollment,{userId:uid,courseId,status:'active',createdAt:updatedAt,updatedAt});
+    } else if (enrollmentDoc.data()?.status !== 'active') {
+      transaction.update(enrollment,{status:'active',updatedAt});
+    }
+  });
+}
+
 export async function adminSaveLesson(courseId, lesson) {
   courseCheck(courseId);
   const s = await adminServices();
