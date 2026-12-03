@@ -1,6 +1,7 @@
 import * as backend from './backend.js';
 import {applyEditorialPage, applyGlobalContent, mountSiteEditor, updateCountdown} from './site-editor.js';
 const $=(s,r=document)=>r.querySelector(s);const main=$('#main'),modal=$('#modal'),content=$('#modal-content');let currentUser=null,admin=false,adminCheckFailed=false,authLoading=true,ready=false,lastFocus=null,filter='all',search='';
+const studentRoute = () => location.hash === '#inscription' || /^#espace(?:\/|$)/.test(location.hash);
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const genoises=['Génoise classique','Génoise au chocolat','Génoise à l’eau','Génoise au beurre'];
 export const courses=[{id:'chantilly',number:'01',category:'cakes',title:'Le gâteau d’anniversaire à la chantilly',short:'Des bases simples pour vos premiers gâteaux et des finitions qui font la différence.',image:'photo-1578985545062-69928b1d9587',alt:'Gâteau d’anniversaire décoré à la crème',groups:[['4 types de génoise',genoises],['3 types de chantilly',['Chantilly classique','Chantilly au chocolat','Chantilly stable, résistante à la chaleur']],['Décoration',['Décorer un gâteau en chantilly avec de la pâte à sucre']]],count:8},{id:'creme-au-beurre',number:'02',category:'cakes',title:'Le gâteau d’anniversaire à la crème au beurre',short:'Apprenez à réaliser vos génoises et à travailler trois crèmes au beurre pour des créations soignées.',image:'photo-1535141192574-5d4897c12636',alt:'Gâteau à étages décoré avec soin',groups:[['4 types de génoise',genoises],['3 types de crème au beurre',['Crème au beurre américaine','Crème au beurre à la meringue suisse','Crème au beurre au chocolat blanc, résistante à la chaleur, pour faciliter le transport']]],count:7},{id:'gateaux-en-pot',number:'03',category:'commerce',title:'Gâteaux en pot & biscuits',short:'Des recettes accessibles pour préparer une offre gourmande et démarrer votre activité avec un petit budget.',image:'photo-1499636136210-6f4ee915583e',alt:'Cookies aux pépites de chocolat',groups:[['Les gâteaux',['Génoise classique','Génoise au chocolat','Gâteau red velvet']],['Les crèmes',['Chantilly classique','Chantilly au chocolat','Chantilly en poudre','Crème au fromage pour le red velvet']],['Montage & biscuits',['Sirop et montage des cups','Biscuits au beurre','Cookies aux pépites de chocolat','Madeleines']]],count:11}];
@@ -50,7 +51,7 @@ function openModal(html){lastFocus=document.activeElement;content.innerHTML=html
 modal.querySelector('.close').onclick=()=>modal.close();modal.addEventListener('close',()=>lastFocus?.focus());modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}});
 const unavailable='<div class="notice">Les inscriptions en ligne seront ouvertes après activation de la plateforme. Vous pouvez déjà consulter tous les programmes.</div>';
 const price = '<div class="course-price"><strong>19 990 FCFA</strong><del>50 000 FCFA</del><span class="tag">−60 %</span></div>';
-function card(c){return `<article class="card"><a class="card-image" href="#formation/${c.id}" aria-label="Découvrir ${escape(c.title)}"><img src="${photo(c.image,800)}" alt="${c.alt}" loading="lazy" width="800" height="560"><span class="tag">MODULE ${c.number} · DÉBUTANT</span></a><div class="card-body"><span class="eyebrow">${c.count} thèmes au programme</span><h3><a href="#formation/${c.id}">${c.title}</a></h3><p>${c.short}</p><div class="card-bottom">${price}<div class="actions"><a class="btn outline small" href="#formation/${c.id}">Voir le programme</a><button class="btn small" data-enroll="${c.id}">M’inscrire</button></div></div></div></article>`}
+function card(c){return `<article class="card"><a class="card-image" href="#formation/${c.id}" aria-label="Découvrir ${escape(c.title)}"><img src="${studentPhoto(c)}" alt="Gâteau réalisé par Dulces Victoria" loading="lazy" width="800" height="560"><span class="tag">MODULE ${c.number} · DÉBUTANT</span></a><div class="card-body"><span class="eyebrow">${c.count} thèmes au programme</span><h3><a href="#formation/${c.id}">${c.title}</a></h3><p>${c.short}</p><div class="card-bottom">${price}<div class="actions"><a class="btn outline small" href="#formation/${c.id}">Voir le programme</a><button class="btn small" data-enroll="${c.id}">M’inscrire</button></div></div></div></article>`}
 function catalog(home=false){return `<section class="section container"><div class="head"><div><p class="eyebrow">FORMATIONS VIDÉO</p><h2>Apprendre la pâtisserie</h2></div><p>Trois modules vidéo pour débuter en pâtisserie. Découvrez le programme de chaque formation.</p></div>${home?'':`<div class="catalog-tools"><div class="filters" role="group" aria-label="Catégories"><button class="filter active" data-filter="all" aria-pressed="true">Toutes les formations</button><button class="filter" data-filter="cakes" aria-pressed="false">Gâteaux d’anniversaire</button><button class="filter" data-filter="commerce" aria-pressed="false">Pots & biscuits</button></div><input class="search" type="search" aria-label="Rechercher une formation" placeholder="Rechercher une formation…"></div>`}<div class="cards" id="catalog">${courses.map(card).join('')}</div><p class="meta" style="margin-top:20px">Programme validé · Photos d’illustration. Accès aux vidéos après validation.</p></section>`}
 const creations = [
   ['0031', 'Mariage ivoire et or', 'Un gâteau à étages ivoire avec initiales dorées, décor floral et figurine de mariés.', 570, 960],
@@ -161,7 +162,7 @@ function coursePage(c) {
       <ul class="course-facts"><li>8 leçons vidéo</li><li>${courseDuration(c)}</li><li>En français</li></ul>
       <div class="actions">${request}</div>
     </div>
-    <img src="${photo(c.image,1100)}" alt="${c.alt}" width="1100" height="800" fetchpriority="high">
+    <img src="${studentPhoto(c)}" alt="Gâteau réalisé par Dulces Victoria" width="1100" height="800" fetchpriority="high">
   </section>
   <section class="container section course-detail" aria-label="Programme de la formation">
     <div>
@@ -185,14 +186,21 @@ function faq(){return title('ON VOUS RÉPOND','Un peu de clarté.<br><em>Beaucou
 const googleIcon = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="#4285f4" d="M21.8 12.2c0-.7-.1-1.4-.2-2.1H12v4h5.5a4.7 4.7 0 0 1-2 3v2.6h3.3c2-1.8 3-4.4 3-7.5Z"/><path fill="#34a853" d="M12 22c2.7 0 5-1 6.8-2.3l-3.3-2.6c-.9.6-2.1 1-3.5 1-2.6 0-4.9-1.8-5.7-4.2H3v2.7a10 10 0 0 0 9 5.4Z"/><path fill="#fbbc05" d="M6.3 13.9a6 6 0 0 1 0-3.8V7.4H3a10 10 0 0 0 0 9.2l3.3-2.7Z"/><path fill="#ea4335" d="M12 6c1.5 0 2.9.5 3.9 1.5l2.9-2.8A9.6 9.6 0 0 0 12 2a10 10 0 0 0-9 5.4l3.3 2.7A6 6 0 0 1 12 6Z"/></svg>';
 const passwordEye = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/><path class="eye-slash" d="m4 4 16 16"/></svg>';
 function profileFields(name = '') {
+  const flag = code => String.fromCodePoint(...[...code].map(letter => 127397 + letter.charCodeAt(0)));
+  const regions = Object.keys(backend.phoneRegions).sort((a,b)=>backend.regionName(a).localeCompare(backend.regionName(b),'fr'));
   return `<label>Nom complet<input name="name" value="${escape(name)}" autocomplete="name" required maxlength="120"></label>
-    <div class="form-grid"><label>Téléphone<input name="telephone" type="tel" autocomplete="tel" required maxlength="40"></label>
-    <label>Pays<input name="country" autocomplete="country-name" required maxlength="100"></label></div>`;
+    <div class="phone-grid">
+      <label>Pays et indicatif<select name="country" autocomplete="country" required>
+        <option value="" selected disabled>Choisir un pays</option>
+        ${regions.map(code=>`<option value="${code}">${flag(code)} ${escape(backend.regionName(code))} (${code}) +${backend.phoneRegions[code][0]}</option>`).join('')}
+      </select></label>
+      <label>Numéro de téléphone<input name="telephone" type="tel" autocomplete="tel-national" required maxlength="40" placeholder="Numéro national"></label>
+    </div>`;
 }
 let pendingCourse = null;
 function finishAuth() {
   modal.close();
-  if (['#admin','#admin-contenu','#espace'].includes(location.hash)) render();
+  if ((studentRoute() && location.hash !== '#inscription') || ['#admin','#admin-contenu'].includes(location.hash)) render();
   else location.hash = 'espace';
 }
 function auth(mode = 'login') {
@@ -255,7 +263,7 @@ function errorMessage(err){console.error(err?.code||err?.message);const code=err
 async function enroll(id){if(!ready){openModal(`<h2 id="modal-title">Les inscriptions se préparent.</h2><p>Le programme est disponible. L’ouverture des inscriptions sera annoncée par DULCES VICTORIA.</p><a href="#contact" class="btn">Informations de contact →</a>`);return}if(!currentUser){pendingCourse=id;auth('signup');return}
 const profile = await backend.getProfile().catch(() => undefined);
 if (profile === undefined) { toast('Impossible de vérifier votre profil. Réessayez.'); return; }
-if (!profile) { pendingCourse=id; if (location.hash==='#espace') void student(); else location.hash='espace'; return; }
+if (!profile) { pendingCourse=id; if (studentRoute()) void student(); else location.hash='espace'; return; }
 if (profile.status!=='active') { toast('Votre profil doit être actif pour demander un accès.'); return; }
 const c=courses.find(c=>c.id===id);openModal(`<h2 id="modal-title">Votre demande d’inscription.</h2><p>${c.title}</p><div class="notice">Aucun paiement en ligne. Votre demande est envoyée à l’école qui pourra autoriser l’accès à ce module.</div><button id="confirm-enroll" class="btn">Envoyer ma demande →</button><p role="status" id="enroll-feedback"></p>`);$('#confirm-enroll').onclick=async e=>{e.target.disabled=true;try{const request=await backend.requestEnrollment(id);modal.close();toast(({active:'Ce module est déjà autorisé.',revoked:'Cet accès a été retiré. Contactez l’école.',pending:'Votre demande est en attente dans votre espace étudiant.'})[request.status] || 'Consultez le statut dans votre espace.');location.hash='espace';if(location.hash==='#espace')render()}catch(err){$('#enroll-feedback').textContent=errorMessage(err);e.target.disabled=false}}}
 let stopStudentEnrollments;
@@ -287,31 +295,202 @@ async function connectStudentEnrollments(user, initial) {
     else unsubscribe();
   } catch { if (studentEnrollmentUser === user) stopWatchingStudent(); }
 }
-async function student(){if(!currentUser){main.innerHTML=title('ESPACE ÉTUDIANT','Votre savoir-faire<br><em>a son espace.</em>')+`<div class="container section" style="padding-top:0"><div class="panel"><p>Connectez-vous pour retrouver vos demandes d’inscription, vos formations autorisées et votre progression.</p><div class="actions"><button class="btn" data-auth="login">Me connecter</button><button class="btn outline" data-auth="signup">Créer un compte</button></div>${!ready?unavailable:''}</div></div>`;return}main.innerHTML='<div class="loading" role="status">Chargement de votre espace…</div>';try{const user=currentUser;const profile=await backend.getProfile();if(currentUser!==user||!['#espace','#inscription'].includes(location.hash))return;if(!profile){completeProfile(user);return}if(profile.status==='suspended'){main.innerHTML=title('ESPACE ÉTUDIANT','Votre compte est suspendu.')+'<div class="container section"><a href="#contact" class="btn">Contacter l’école</a> <button class="text-link" data-logout>Déconnexion</button></div>';return}const data=await backend.getStudentData();if(currentUser!==user||!['#espace','#inscription'].includes(location.hash))return;const enrollments=data.enrollments||[],progress=data.progress||{};void connectStudentEnrollments(user,enrollments);main.innerHTML=`<div class="container dashboard"><div class="dashboard-head"><div><p class="eyebrow">VOTRE ESPACE ÉTUDIANT</p><h1>Bonjour, <em>${escape(profile.name||currentUser.displayName||'et bienvenue')}.</em></h1></div><div class="actions">${admin?'<a class="btn outline small" href="#admin">Administration</a>':''}<button class="btn outline small" data-logout>Déconnexion</button></div></div>${!currentUser.emailVerified?'<div class="notice">Pensez à vérifier votre adresse e-mail à l’aide du message reçu lors de votre inscription.</div>':''}<div class="cards">${courses.map(c=>{const en=enrollments.find(e=>e.courseId===c.id),allowed=en?.status==='active' && (!en.expiresAt || en.expiresAt.toMillis()>Date.now()),done=Array.isArray(progress[c.id])?progress[c.id].length:0;return `<article class="panel"><p class="eyebrow">MODULE ${c.number}</p><h3>${c.title}</h3><p class="meta">${allowed?'Accès autorisé':en?.status==='pending'?'Demande en attente':en?.status==='revoked'?'Accès retiré':en?.status==='active'?'Accès expiré':'Aucune inscription'}</p>${allowed?`<div class="progress" aria-label="Progression ${done} thèmes terminés"><span style="width:${Math.min(100,done/lessonCatalog[c.id].length*100)}%"></span></div><p class="meta">${done} leçon(s) marquée(s) comme terminée(s)</p><button class="btn small" data-open-course="${c.id}">Mes leçons →</button>`:en?.status==='pending'?'<p class="meta">L’école examinera votre demande.</p>':en?'<a class="text-link" href="#contact">Contacter l’école →</a>':`<button class="text-link" data-enroll="${c.id}">Demander mon inscription →</button>`}</article>`}).join('')}</div><div id="lesson-panel"></div></div>`;if(pendingCourse && !modal.open){const id=pendingCourse;pendingCourse=null;enroll(id)}}catch(err){main.innerHTML=title('ESPACE ÉTUDIANT','Votre espace est indisponible.')+`<div class="container section"><p class="error">${errorMessage(err)}</p><button class="btn" data-refresh>Réessayer</button></div>`}}
-let videoObjectUrl,activeHls,videoRefreshTimer;
-function clearPlayer(){if(activeHls){activeHls.destroy();activeHls=null}clearTimeout(videoRefreshTimer);videoObjectUrl=null}
-async function playLesson(courseId,lesson){clearPlayer();const token=await backend.getLessonVideo(courseId,lesson.id);$('#player').innerHTML=`<h3>${escape(lesson.title)}</h3><div class="video-frame"><video controls controlsList="nodownload" playsinline preload="metadata"></video><span class="video-watermark" aria-hidden="true">${escape(token.watermark||currentUser?.email||'DULCES VICTORIA')}</span></div><p class="meta">Lecture personnelle · DULCES VICTORIA</p><p id="video-feedback" role="status"></p>`;const video=$('#player video');async function attach(value,resume=0){if(value.type==='hls'&&!video.canPlayType('application/vnd.apple.mpegurl')){const {default:Hls}=await import('https://cdn.jsdelivr.net/npm/hls.js@1.6.15/+esm');if(!Hls.isSupported())throw new Error('Lecture vidéo non prise en charge');if(activeHls)activeHls.destroy();activeHls=new Hls();activeHls.loadSource(value.url);activeHls.attachMedia(video)}else video.src=value.url;video.addEventListener('loadedmetadata',()=>{if(resume)video.currentTime=resume},{once:true});const expiry=typeof value.expiresAt==='number'?value.expiresAt:new Date(value.expiresAt).getTime();const delay=Number.isFinite(expiry)?Math.max(30000,expiry-Date.now()-60000):12*60*1000;videoRefreshTimer=setTimeout(async()=>{try{const position=video.currentTime,playing=!video.paused;const renewed=await backend.getLessonVideo(courseId,lesson.id);await attach(renewed,position);if(playing)await video.play()}catch{const f=$('#video-feedback');if(f)f.textContent='Votre session de lecture a expiré. Relancez la leçon pour continuer.'}},delay)}try{await attach(token);video.onerror=()=>{$('#video-feedback').textContent='La vidéo ne peut pas être lue pour le moment. Réessayez ou contactez l’école.'}}catch{$('#video-feedback').textContent='Le lecteur vidéo est indisponible sur ce navigateur. Réessayez avec un navigateur à jour.'}$('#player').scrollIntoView({behavior:'smooth'})}
+const studentPhotos = {chantilly:'0027', 'creme-au-beurre':'0044', 'gateaux-en-pot':'0031'};
+const studentPhoto = course => `/creations/gateau-${studentPhotos[course.id]}.webp`;
+const hasAccess = enrollment => enrollment?.status === 'active' &&
+  (!enrollment.expiresAt || enrollment.expiresAt.toMillis() > Date.now());
+const lessonLink = (id, lesson) => `#espace/${id}/${encodeURIComponent(lesson.id)}`;
+const playable = lesson => Boolean(lesson.videoAssetId || lesson.videoPath);
 
-async function showLessons(id){const panel=$('#lesson-panel');panel.innerHTML='<div class="panel" role="status">Chargement des leçons…</div>';panel.scrollIntoView({behavior:'smooth'});try{const lessons=await backend.getLessons(id),data=await backend.getStudentData(),done=data.progress?.[id]||[];panel.innerHTML=`<section class="panel"><p class="eyebrow">MA FORMATION</p><h2 style="font-size:35px">${courses.find(c=>c.id===id).title}</h2>${lessons.length?`<div id="player"></div>${lessons.map(l=>`<div class="lesson-row"><div><strong>${escape(l.title)}</strong><div class="meta">${(l.videoAssetId||l.videoPath)?escape(l.duration || 'Vidéo disponible'):'Vidéo à venir'}</div></div><div class="actions">${(l.videoAssetId||l.videoPath)?`<button class="btn outline small" data-video="${escape(l.id)}">Regarder</button>`:''}<label style="margin:0;display:flex;gap:10px;align-items:center"><input style="width:auto;margin:0" type="checkbox" data-progress="${escape(l.id)}" ${done.includes(l.id)?'checked':''}> Terminée</label></div></div>`).join('')}`:'<div class="notice">Votre accès est validé. Les vidéos de cette formation ne sont pas encore publiées. Elles apparaîtront ici après leur mise en ligne par l’école.</div>'}</section>`;panel.querySelectorAll('[data-video]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const l=lessons.find(l=>l.id===b.dataset.video);await playLesson(id,l)}catch(err){toast(errorMessage(err))}finally{b.disabled=false}});panel.querySelectorAll('[data-progress]').forEach(input=>input.onchange=async()=>{input.disabled=true;try{await backend.saveProgress(id,input.dataset.progress,input.checked);toast('Progression enregistrée.')}catch(err){input.checked=!input.checked;toast(errorMessage(err))}finally{input.disabled=false}})}catch(err){panel.innerHTML=`<div class="panel error">${errorMessage(err)}</div>`}}
+function studentCard(course, enrollment, completed) {
+  const allowed = hasAccess(enrollment);
+  const count = lessonCatalog[course.id].length;
+  const status = allowed ? 'Accès autorisé' : ({pending:'Demande en attente',revoked:'Accès retiré',active:'Accès expiré'})[enrollment?.status];
+  const action = allowed
+    ? `<a class="btn small" href="#espace/${course.id}">Ouvrir le module →</a>`
+    : !enrollment ? `<button class="btn small" data-enroll="${course.id}">Demander mon inscription →</button>`
+    : enrollment.status === 'pending' ? '<p class="meta">L’école examine votre demande.</p>'
+    : '<a class="text-link" href="#contact">Contacter l’école →</a>';
+  return `<article class="student-card"><img src="${studentPhoto(course)}" alt="Création Dulces Victoria" loading="lazy" width="480" height="320">
+    <div class="student-card-body"><div class="student-card-meta"><span class="eyebrow">Module ${course.number}</span>${status ? `<span class="student-status">${status}</span>` : ''}</div>
+    <h2>${course.title}</h2><p>${course.short}</p>
+    <p class="student-metadata"><strong>${count} leçons vidéo</strong><span>${courseDuration(course)}</span></p>
+    ${allowed ? `<label class="module-progress">${completed} leçons terminées sur ${count}<progress max="${count}" value="${completed}"></progress></label>` : ''}
+    ${action}</div></article>`;
+}
+
+let studentRenderId = 0;
+async function student() {
+  const renderId = ++studentRenderId;
+  const user = currentUser;
+  const route = location.hash;
+  const alive = () => renderId === studentRenderId && user === currentUser && route === location.hash;
+  document.title = 'Espace étudiant — DULCES VICTORIA';
+  if (authLoading) {
+    main.innerHTML = '<div class="loading" role="status">Vérification de votre session…</div>';
+    return;
+  }
+  if (!user) {
+    main.innerHTML = cmsStudentLanding().replace('<button class="btn">','<button class="btn" data-auth="login">')
+      .replace('<button class="btn outline">','<button class="btn outline" data-auth="signup">');
+    return;
+  }
+  main.innerHTML = '<div class="loading" role="status">Chargement de votre espace…</div>';
+  try {
+    const profile = await backend.getProfile();
+    if (!alive()) return;
+    if (!profile) { completeProfile(user); return; }
+    if (profile.status === 'suspended') {
+      main.innerHTML = title('ESPACE ÉTUDIANT','Votre compte est suspendu.') +
+        '<div class="container section"><a href="#contact" class="btn">Contacter l’école</a> <button class="text-link" data-logout>Déconnexion</button></div>';
+      return;
+    }
+    const data = await backend.getStudentData();
+    if (!alive()) return;
+    const {enrollments,progress} = data;
+    void connectStudentEnrollments(user,enrollments);
+    const [,courseId,lessonId] = route.slice(1).split('/');
+    if (courseId) {
+      const course = courses.find(item => item.id === courseId);
+      if (!course || !hasAccess(enrollments.find(item=>item.courseId === courseId))) {
+        main.innerHTML = title('ESPACE ÉTUDIANT','Ce module requiert un accès actif.') +
+          '<div class="container section"><a class="btn" href="#espace">Retour à mes formations</a></div>';
+        return;
+      }
+      const lessons = await backend.getLessons(courseId);
+      if (alive()) renderStudentModule(course, lessons, progress[courseId] || [], lessonId);
+      return;
+    }
+    main.innerHTML = `<section class="container student-dashboard"><div class="student-welcome">
+      <div><p class="eyebrow">Votre espace étudiant</p><h1>Bonjour, <em>${escape(profile.name || user.displayName || 'bienvenue')}.</em></h1>
+      <p>Retrouvez vos formations et reprenez vos leçons à votre rythme.</p></div>
+      <button class="btn outline small" data-logout>Déconnexion</button></div>
+      ${!user.emailVerified ? '<p class="notice">Vérifiez votre adresse e-mail à l’aide du message reçu lors de votre inscription.</p>' : ''}
+      <div class="student-section-title"><h2>Mes formations</h2><p>${courses.length} modules de pâtisserie</p></div>
+      <div class="student-cards">${courses.map(course=>studentCard(course,enrollments.find(item=>item.courseId===course.id),progress[course.id]?.length || 0)).join('')}</div>
+      </section>`;
+    if (pendingCourse && !modal.open) {
+      const id = pendingCourse;
+      pendingCourse = null;
+      void enroll(id);
+    }
+  } catch (error) {
+    if (!alive()) return;
+    main.innerHTML = title('ESPACE ÉTUDIANT','Votre espace est indisponible.') +
+      `<div class="container section"><p class="error">${errorMessage(error)}</p><button class="btn" data-refresh>Réessayer</button></div>`;
+  }
+}
+
+function lessonRows(course, lessons, done, current) {
+  return `<ol class="student-lessons">${lessons.map((lesson,index)=>{
+    const name = `<span class="student-lesson-number">${String(index+1).padStart(2,'0')}</span><span class="student-lesson-title"><strong>${escape(lesson.title)}</strong>
+      <small>${escape(lesson.duration || (playable(lesson) ? 'Vidéo' : 'À venir'))}${done.includes(lesson.id) ? ' · Terminée' : ''}</small></span>`;
+    return `<li>${playable(lesson)
+      ? `<a href="${lessonLink(course.id,lesson)}"${lesson.id===current ? ' aria-current="page"' : ''}>${name}<span aria-hidden="true">▶</span></a>`
+      : `<span class="student-lesson-unavailable">${name}</span>`}</li>`;
+  }).join('')}</ol>`;
+}
+
+function renderStudentModule(course, lessons, done, encodedId) {
+  const back = '<a class="text-link" href="#espace">← Mes formations</a>';
+  if (!encodedId) {
+    document.title = `${course.title} — Mon espace`;
+    main.innerHTML = `<div class="container learning-page">${back}<div class="module-hero">
+      <div><p class="eyebrow">Module ${course.number}</p><h1>${course.title}</h1><p>${course.short}</p>
+      <p class="student-metadata"><strong>${lessons.length} leçons</strong><span>${courseDuration(course)}</span></p></div>
+      <img src="${studentPhoto(course)}" alt="Création Dulces Victoria" width="480" height="320"></div>
+      <h2>Leçons du module</h2>${lessons.length ? lessonRows(course,lessons,done) : '<p class="notice">Les leçons apparaîtront ici après leur publication.</p>'}</div>`;
+    return;
+  }
+  let id;
+  try { id = decodeURIComponent(encodedId); } catch { id = ''; }
+  const selected = lessons.find(lesson => lesson.id === id && playable(lesson));
+  const moduleBack = `<a class="text-link" href="#espace/${course.id}">← Toutes les leçons</a>`;
+  if (!selected) {
+    main.innerHTML = title('ESPACE ÉTUDIANT','Leçon indisponible.') + `<div class="container section">${moduleBack}</div>`;
+    return;
+  }
+  document.title = `${selected.title} — ${course.title}`;
+  const next = lessons.slice(lessons.indexOf(selected)+1).find(playable);
+  main.innerHTML = `<div class="container learning-page">${moduleBack}
+    <div class="watch-layout"><section class="watch-main">
+    <div id="player" class="watch-player"><p role="status">Chargement de la vidéo…</p></div>
+    <p class="eyebrow">Module ${course.number} · ${escape(selected.duration || 'Vidéo')}</p>
+    <h1>${escape(selected.title)}</h1><p class="meta">${course.title}</p>
+    <div class="watch-actions"><label class="watch-progress"><input id="lesson-completed" type="checkbox" ${done.includes(id) ? 'checked' : ''}> Marquer cette leçon comme terminée</label>
+    ${next ? `<a class="btn outline small" href="${lessonLink(course.id,next)}">Leçon suivante →</a>` : ''}</div></section>
+    <aside class="watch-playlist"><h2>Leçons du module</h2>${lessonRows(course,lessons,done,id)}</aside></div></div>`;
+  const checkbox = $('#lesson-completed');
+  checkbox.onchange = async () => {
+    checkbox.disabled = true;
+    try {
+      await backend.saveProgress(course.id,id,checkbox.checked);
+      toast('Progression enregistrée.');
+    } catch (error) {
+      checkbox.checked = !checkbox.checked;
+      toast(errorMessage(error));
+    } finally { checkbox.disabled = false; }
+  };
+  const panel = $('#player');
+  void playLesson(course.id,selected,panel).catch(error => {
+    if (!panel.isConnected) return;
+    panel.innerHTML = `<p class="error">${errorMessage(error)}</p><button class="btn outline small" data-refresh>Réessayer</button>`;
+  });
+}
+
+let activeHls, videoRefreshTimer;
+function clearPlayer() {
+  activeHls?.destroy();
+  activeHls = null;
+  clearTimeout(videoRefreshTimer);
+}
+async function playLesson(courseId, lesson, panel) {
+  const token = await backend.getLessonVideo(courseId,lesson.id);
+  if (!panel.isConnected) return;
+  panel.innerHTML = `<div class="video-frame"><video controls controlsList="nodownload" playsinline preload="metadata"></video>
+    <span class="video-watermark" aria-hidden="true">${escape(token.watermark || currentUser?.email || 'DULCES VICTORIA')}</span></div><p id="video-feedback" role="status"></p>`;
+  const video = panel.querySelector('video');
+  const feedback = panel.querySelector('#video-feedback');
+  async function attach(value, resume = 0, playing = false) {
+    if (!video.isConnected) return;
+    if (resume || playing) video.addEventListener('loadedmetadata',() => {
+      if (resume) video.currentTime = resume;
+      if (playing) void video.play().catch(()=>{});
+    },{once:true});
+    if (value.type === 'hls' && !video.canPlayType('application/vnd.apple.mpegurl')) {
+      const {default:Hls} = await import('https://cdn.jsdelivr.net/npm/hls.js@1.6.15/+esm');
+      if (!video.isConnected) return;
+      if (!Hls.isSupported()) throw new Error('Lecture vidéo non prise en charge');
+      activeHls?.destroy();
+      activeHls = new Hls();
+      activeHls.on(Hls.Events.ERROR, (_event, details) => {
+        if (details.fatal) feedback.textContent = 'La vidéo ne peut pas être lue. Réessayez.';
+      });
+      activeHls.loadSource(value.url);
+      activeHls.attachMedia(video);
+    } else video.src = value.url;
+    const expiry = typeof value.expiresAt === 'number' ? value.expiresAt : Date.parse(value.expiresAt);
+    videoRefreshTimer = setTimeout(async () => {
+      try {
+        const renewed = await backend.getLessonVideo(courseId,lesson.id);
+        await attach(renewed,video.currentTime,!video.paused);
+      } catch { feedback.textContent = 'Votre session de lecture a expiré. Rouvrez la leçon pour continuer.'; }
+    }, Number.isFinite(expiry) ? Math.max(30000,expiry-Date.now()-60000) : 720000);
+  }
+  video.onerror = () => { feedback.textContent = 'La vidéo ne peut pas être lue. Réessayez.'; };
+  await attach(token);
+}
 let pendingIds = [];
 let stopPending;
 function paintPending() {
   const label = $('#admin-pending');
   if (label) label.textContent = pendingIds.length ? `${pendingIds.length} demande(s) en attente` : 'Aucune nouvelle demande en attente.';
-  const link = $('#admin-alert');
-  if (link) link.textContent = pendingIds.length ? `Demandes (${pendingIds.length})` : 'Demandes';
 }
 async function connectPending(user) {
   stopPending?.();
   stopPending = undefined;
   pendingIds = [];
-  $('#admin-alert')?.remove();
   if (!user || !admin) return;
-  const link = document.createElement('a');
-  link.className = 'btn outline small';
-  link.id = 'admin-alert';
-  link.href = '#admin';
-  $('#account').before(link);
   paintPending();
   let previous;
   try {
@@ -389,7 +568,7 @@ function contact(){
       </div>
     </section>`;
 }
-function renderPage(){if (!['#espace','#inscription'].includes(location.hash)) stopWatchingStudent();let route;try{route=decodeURIComponent(location.hash.slice(1)||'accueil')}catch{route='introuvable'};modal.close();clearPlayer();if(route==='espace'||route==='inscription'){student();if(route==='inscription'&&!currentUser)auth('signup');return}if(route==='admin'){adminPage();return}if(route.startsWith('formation/')){const c=courses.find(c=>c.id===route.split('/')[1]);main.innerHTML=c?coursePage(c):title('PAGE INTROUVABLE','Cette formation est introuvable.')+'<div class="container section"><a href="#formations" class="btn">Nos formations →</a></div>';document.title=c?`${c.title} — DULCES VICTORIA`:'DULCES VICTORIA';return}document.title={
+function renderPage(){if (!studentRoute()) stopWatchingStudent();let route;try{route=decodeURIComponent(location.hash.slice(1)||'accueil')}catch{route='introuvable'};modal.close();clearPlayer();if(studentRoute()){student();if(route==='inscription'&&!authLoading&&!currentUser&&!modal.open)auth('signup');return}if(route==='admin'){adminPage();return}if(route.startsWith('formation/')){const c=courses.find(c=>c.id===route.split('/')[1]);main.innerHTML=c?coursePage(c):title('PAGE INTROUVABLE','Cette formation est introuvable.')+'<div class="container section"><a href="#formations" class="btn">Nos formations →</a></div>';document.title=c?`${c.title} — DULCES VICTORIA`:'DULCES VICTORIA';return}document.title={
   creations:'Nos créations pâtissières — DULCES VICTORIA',
   formations:'Formations vidéo de pâtisserie — DULCES VICTORIA',
   'a-propos':'Notre méthode — DULCES VICTORIA',
@@ -433,15 +612,48 @@ function cmsTemplate(route) {
   }
   return '';
 }
+let factsAnimated = false;
+function animateHomeFacts() {
+  const section = main.querySelector('.home-facts');
+  if (!section || factsAnimated || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const observer = new IntersectionObserver(([entry]) => {
+    if (!section.isConnected || factsAnimated) { observer.disconnect(); return; }
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
+    factsAnimated = true;
+    section.classList.add('facts-in-view');
+    const counters = [...section.querySelectorAll('dd')].flatMap(node => {
+      const label = node.textContent;
+      const match = label.match(/^(.*?)([0-9]{1,3})([^0-9]*)$/);
+      if (!match) return [];
+      const display = document.createElement('span');
+      display.setAttribute('aria-hidden','true');
+      const accessible = document.createElement('span');
+      accessible.className = 'visually-hidden';
+      accessible.textContent = label;
+      node.replaceChildren(accessible,display);
+      return [[display,match,label]];
+    });
+    const start = performance.now();
+    const tick = now => {
+      const elapsed = Math.min((now-start)/850,1);
+      for (const [display,[,prefix,total,suffix],label] of counters) {
+        display.textContent = elapsed === 1 ? label : prefix + Math.round(Number(total)*(1-(1-elapsed)**3)) + suffix;
+      }
+      if (elapsed < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  },{threshold:.25});
+  observer.observe(section);
+}
 function render() {
   const hash = location.hash;
   const page = hash.startsWith('#formation/') ? '#formations' : hash || '#accueil';
   document.querySelectorAll('#navigation a').forEach(link => {
-    if (link.hash === page || (link.hash === '#admin' && hash === '#admin-contenu')) {
+    if (link.hash === page) {
       link.setAttribute('aria-current','page');
     } else link.removeAttribute('aria-current');
   });
-  $('#navigation-admin').hidden = !admin;
   if (location.hash === '#admin-contenu') {
     modal.close();
     clearPlayer();
@@ -464,7 +676,8 @@ function render() {
   renderPage();
   const route = location.hash.slice(1) || 'accueil';
   if (Object.hasOwn(cmsLabels,route) && !Object.hasOwn(cmsChrome,route) && route!=='admin' && route!=='site' &&
-    (route!=='espace' || !currentUser)) applyEditorialPage(main,publishedSiteContent,route);
+    (route!=='espace' || (!authLoading && !currentUser))) applyEditorialPage(main,publishedSiteContent,route);
+  if (route === 'accueil') animateHomeFacts();
 }
 new MutationObserver(()=>{
   if (location.hash!=='#admin' || !currentUser || !admin) return;
@@ -481,7 +694,7 @@ new MutationObserver(()=>{
 void backend.watchSiteContent(data=>{
   publishedSiteContent=data;
   applyGlobalContent(data);
-  if (/^#(?:admin|admin-contenu|espace|inscription)$/.test(location.hash)) return;
+  if (studentRoute() || /^#(?:admin|admin-contenu)$/.test(location.hash)) return;
   render();
 }).catch(()=>{});
 setInterval(()=>{
@@ -489,7 +702,7 @@ setInterval(()=>{
   if (countdown) updateCountdown(countdown);
 }, 1000);
 function applyFilters(){const results=courses.filter(c=>(filter==='all'||c.category===filter)&&`${c.title} ${c.short} ${c.groups.flat(2).join(' ')}`.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(search.normalize('NFD').replace(/[\u0300-\u036f]/g,'')));$('#catalog').innerHTML=results.length?results.map(card).join(''):'<p class="empty" role="status">Aucune formation ne correspond à votre recherche.</p>'}
-document.addEventListener('click',async e=>{if(e.target.closest('[data-admin-retry]')){location.reload();return}const authButton=e.target.closest('[data-auth]');if(authButton){auth(authButton.dataset.auth);return}const en=e.target.closest('[data-enroll]');if(en){enroll(en.dataset.enroll);return}if(e.target.closest('[data-logout]')){try{await backend.logout();toast('Vous êtes déconnecté.')}catch(err){toast(errorMessage(err))}return}const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>{x.classList.toggle('active',x===f);x.setAttribute('aria-pressed',String(x===f))});applyFilters();return}const l=e.target.closest('[data-open-course]');if(l){showLessons(l.dataset.openCourse);return}if(e.target.closest('[data-refresh]'))render();const d=e.target.closest('[data-decision]');if(d){if(d.dataset.decision==='revoked'&&!confirm('Confirmer le retrait ou le refus de cet accès ?'))return;d.disabled=true;try{await backend.adminUpdateEnrollment(d.dataset.id,d.dataset.decision,initialCatalog());await adminPage();toast('Accès mis à jour.')}catch(err){toast(errorMessage(err));d.disabled=false}}});document.addEventListener('input',e=>{if(e.target.matches('.search')){search=e.target.value.toLocaleLowerCase('fr');applyFilters()}});
+document.addEventListener('click',async e=>{if(e.target.closest('[data-admin-retry]')){location.reload();return}const authButton=e.target.closest('[data-auth]');if(authButton){auth(authButton.dataset.auth);return}const en=e.target.closest('[data-enroll]');if(en){enroll(en.dataset.enroll);return}if(e.target.closest('[data-logout]')){try{await backend.logout();toast('Vous êtes déconnecté.')}catch(err){toast(errorMessage(err))}return}const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>{x.classList.toggle('active',x===f);x.setAttribute('aria-pressed',String(x===f))});applyFilters();return}if(e.target.closest('[data-refresh]'))render();const d=e.target.closest('[data-decision]');if(d){if(d.dataset.decision==='revoked'&&!confirm('Confirmer le retrait ou le refus de cet accès ?'))return;d.disabled=true;try{await backend.adminUpdateEnrollment(d.dataset.id,d.dataset.decision,initialCatalog());await adminPage();toast('Accès mis à jour.')}catch(err){toast(errorMessage(err));d.disabled=false}}});document.addEventListener('input',e=>{if(e.target.matches('.search')){search=e.target.value.toLocaleLowerCase('fr');applyFilters()}});
 $('.menu').onclick=()=>{const expanded=$('.menu').getAttribute('aria-expanded')==='true';$('.menu').setAttribute('aria-expanded',String(!expanded));$('#navigation').classList.toggle('open',!expanded)};$('#account').onclick=()=>{if(currentUser)location.hash='espace';else auth('login')};window.addEventListener('hashchange',()=>{$('#navigation').classList.remove('open');$('.menu').setAttribute('aria-expanded','false');render();window.scrollTo(0,0);main.focus({preventScroll:true})});$('#year').textContent=new Date().getFullYear();render();
 try {
   ready = await backend.backendReady();
@@ -501,9 +714,8 @@ try {
       admin = Boolean(meta.isAdmin);
       adminCheckFailed = Boolean(meta.adminCheckFailed);
       void connectPending(user);
-      $('#navigation-admin').hidden = !admin;
-      $('#account').textContent = user ? 'Mon espace ↗' : 'Connexion ↗';
-      if (['#espace','#inscription','#admin','#admin-contenu','#contact'].includes(location.hash)) render();
+          $('#account').textContent = user ? 'Mon espace ↗' : 'Connexion ↗';
+      if (studentRoute() || ['#admin','#admin-contenu','#contact'].includes(location.hash)) render();
     });
   }
 } catch (error) {
@@ -512,5 +724,5 @@ try {
 }
 if (!ready) {
   authLoading = false;
-  if (['#admin','#admin-contenu'].includes(location.hash)) render();
+  if (studentRoute() || ['#admin','#admin-contenu'].includes(location.hash)) render();
 }
