@@ -108,6 +108,14 @@ export async function requestEnrollment(courseId) {
     return value;
   });
 }
+export async function watchStudentEnrollments(callback, onError) {
+  const s = await current();
+  const query = s.db.query(s.db.collection(s.d, 'enrollments'), s.db.where('userId', '==', s.user.uid));
+  return s.db.onSnapshot(query, {includeMetadataChanges:true}, snapshot => {
+    if (!snapshot.metadata.fromCache) callback(snapshot.docs.map(doc => ({id:doc.id, ...doc.data()})));
+  }, onError);
+}
+
 export async function getStudentData() {
   const s = await current();
   const [enrollments, progress] = await Promise.all([
@@ -143,7 +151,9 @@ async function adminServices() {
 export async function watchPendingEnrollments(callback, onError) {
   const s = await adminServices();
   const pending = s.db.query(s.db.collection(s.d, 'enrollments'), s.db.where('status', '==', 'pending'));
-  return s.db.onSnapshot(pending, snapshot => callback(snapshot.docs.map(doc => doc.id)), onError);
+  return s.db.onSnapshot(pending, {includeMetadataChanges:true}, snapshot => {
+    if (!snapshot.metadata.fromCache) callback(snapshot.docs.map(doc => doc.id));
+  }, onError);
 }
 
 export async function adminInitializeCatalog(entries) {
@@ -193,7 +203,23 @@ export async function adminGetData() {
 export async function adminUpdateEnrollment(id, status) {
   if (!['active','revoked'].includes(status)) throw new Error('Statut invalide.');
   const s = await adminServices();
-  await s.db.updateDoc(s.db.doc(s.d,'enrollments',id), {status,updatedAt:s.db.serverTimestamp()});
+  const ref = s.db.doc(s.d, 'enrollments', id);
+  return s.db.runTransaction(s.d, async tx => {
+    const enrollment = (await tx.get(ref)).data();
+    if (!enrollment) throw Object.assign(new Error('Demande introuvable'), {code:'enrollment-missing'});
+    if (status === 'active') {
+      const course = (await tx.get(s.db.doc(s.d, 'courses', enrollment.courseId))).data();
+      if (course?.status !== 'published') {
+        throw Object.assign(new Error('Module indisponible'), {code:'course-not-published'});
+      }
+      const profile = (await tx.get(s.db.doc(s.d, 'users', enrollment.userId))).data();
+      if (profile?.status !== 'active') {
+        throw Object.assign(new Error('Profil inactif'), {code:'student-inactive'});
+      }
+    }
+    if (enrollment.status !== status) tx.update(ref, {status, updatedAt:s.db.serverTimestamp()});
+    return status;
+  });
 }
 export async function adminSaveLesson(courseId, lesson) {
   courseCheck(courseId);

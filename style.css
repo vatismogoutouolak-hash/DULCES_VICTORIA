@@ -231,3 +231,26 @@
 @media (max-width:520px) {
   .course-related .cards { grid-template-columns:1fr; }
 }
+
+.home-countdown { padding-block:0; background:transparent; color:#fff9ef; }
+.home-countdown-grid { width:min(calc(100% - 28px),1120px); grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:clamp(24px,5vw,64px); padding:clamp(20px,5vw,64px); border:1px solid #79503a; border-radius:clamp(20px,4vw,36px); background:radial-gradient(ellipse at top right,#62402c,transparent 60%),#38231e; }
+.home-countdown h2 { max-width:16ch; }
+.home-countdown-grid > div > p:not(.eyebrow) { color:#f0d9c3; }
+.home-countdown .countdown-time { gap:clamp(4px,1.4vw,14px); }
+.home-countdown .countdown-time > div { display:grid; align-content:center; min-height:clamp(64px,10vw,100px); padding:8px 2px; border-color:#a1795d; border-radius:12px; background:#fff3e80f; }
+.home-countdown .countdown-time span { color:#fff9ef; font-size:clamp(1.35rem,3.8vw,2.85rem); font-weight:650; letter-spacing:-.045em; }
+.home-countdown .countdown-time small { margin-top:4px; }
+.countdown-pause { color:#fff9ef; padding:10px 0; min-height:44px; border:0; background:none; text-decoration:underline; text-underline-offset:3px; }
+.home-countdown :focus-visible { outline-color:#fff9ef; }
+@media (max-width:760px) { .home-countdown-grid { grid-template-columns:minmax(0,1fr); } }
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes dv-arrive { from { opacity:.75; transform:translateY(10px); } to { opacity:1; transform:none; } }
+  #main > .cover-hero .cover-content { animation:dv-arrive .52s ease-out both; }
+  @supports (animation-timeline:view()) and (animation-range:entry 5% entry 85%) {
+    #main > .home-countdown .home-countdown-grid,
+    #main > .home-facts dl,
+    #main > .pastry-gallery h2,
+    #main > .pastry-training .card { animation:dv-arrive linear both; animation-timeline:view(); animation-range:entry 5% entry 85%; }
+  }
+}
+@media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
