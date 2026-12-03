@@ -196,3 +196,38 @@
 .review-layout .panel { margin-bottom:14px; }
 .review-layout .panel p { margin-bottom:0; }
 @media (max-width:620px) { .review-layout { grid-template-columns:1fr; } }
+.password-toggle { display:grid; place-items:center; width:44px; }
+.password-toggle .eye-slash { display:none; }
+.password-toggle[aria-pressed="true"] .eye-slash { display:initial; }
+@media (max-width:500px) { #admin-alert { padding:6px 8px; min-width:0; } }
+.course-intro { display:grid; grid-template-columns:1fr .94fr; align-items:center; gap:clamp(28px,5vw,75px); }
+.course-intro .eyebrow { margin:20px 0 14px; }
+.course-intro h1 { font-size:clamp(39px,5.4vw,72px); margin-bottom:19px; }
+.course-intro img { border-radius:22px; height:clamp(265px,36vw,460px); }
+.course-facts { display:flex; flex-wrap:wrap; gap:8px; padding:0; margin:18px 0 24px; list-style:none; }
+.course-facts li { border:1px solid var(--line); padding:6px 12px; border-radius:24px; font-size:12px; }
+.course-detail { display:grid; grid-template-columns:minmax(0,1fr) minmax(250px,340px); gap:clamp(25px,5vw,66px); padding-top:0; }
+.course-enroll { position:sticky; top:110px; align-self:start; }
+.course-enroll h2 { font-size:30px; }
+.course-terms { margin:14px 0 0; }
+.lesson-group { border-bottom:1px solid var(--line); padding:13px 4px; }
+.lesson-group summary { font-weight:700; cursor:pointer; }
+.lesson-group li { margin-block:4px; color:var(--muted); }
+.video-list-title { margin:36px 0 14px; font-size:32px; }
+.course-video-list { padding:0; margin:0; list-style:none; }
+.course-video-list li { display:flex; align-items:baseline; gap:14px; justify-content:space-between; border-bottom:1px solid var(--line); padding:10px 0; }
+.course-video-list li span:last-child { font-size:12px; color:var(--muted); white-space:nowrap; }
+.course-related { border-top:1px solid var(--line); }
+.course-related .cards { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.course-related .card:last-child { grid-column:auto; max-width:none; }
+@media (prefers-reduced-motion:no-preference) {
+  .course-intro img { animation:course-arrive .45s ease-out both; }
+  @keyframes course-arrive { from {opacity:.55; transform:translateY(9px)} to {opacity:1; transform:none} }
+}
+@media (max-width:780px) {
+  .course-intro,.course-detail { grid-template-columns:1fr; }
+  .course-enroll { position:static; }
+}
+@media (max-width:520px) {
+  .course-related .cards { grid-template-columns:1fr; }
+}

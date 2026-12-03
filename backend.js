@@ -140,6 +140,39 @@ async function adminServices() {
   if (!(await isActiveAdmin(s, s.user))) throw new Error('Accès administrateur requis.');
   return s;
 }
+export async function watchPendingEnrollments(callback, onError) {
+  const s = await adminServices();
+  const pending = s.db.query(s.db.collection(s.d, 'enrollments'), s.db.where('status', '==', 'pending'));
+  return s.db.onSnapshot(pending, snapshot => callback(snapshot.docs.map(doc => doc.id)), onError);
+}
+
+export async function adminInitializeCatalog(entries) {
+  const s = await adminServices();
+  let created = 0;
+  for (const entry of entries) {
+    courseCheck(entry.id);
+    const course = s.db.doc(s.d, 'courses', entry.id);
+    // The lesson rules require the course to already exist at the time of writing.
+    created += await s.db.runTransaction(s.d, async tx => {
+      if ((await tx.get(course)).exists()) return 0;
+      tx.set(course, { ...entry.course, createdAt:s.db.serverTimestamp(), updatedAt:s.db.serverTimestamp() });
+      return 1;
+    });
+    created += await s.db.runTransaction(s.d, async tx => {
+      const refs = entry.lessons.map(lesson => s.db.doc(s.d, 'courses', entry.id, 'lessons', lesson.videoAssetId));
+      const snapshots = await Promise.all(refs.map(ref => tx.get(ref)));
+      let additions = 0;
+      for (const [index, lesson] of entry.lessons.entries()) {
+        if (snapshots[index].exists()) continue;
+        tx.set(refs[index], {...lesson, createdAt:s.db.serverTimestamp(), updatedAt:s.db.serverTimestamp()});
+        additions++;
+      }
+      return additions;
+    });
+  }
+  return created;
+}
+
 export async function adminGetData() {
   const s = await adminServices();
   const docs = await s.db.getDocs(s.db.collection(s.d, 'enrollments'));
