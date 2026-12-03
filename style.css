@@ -18,11 +18,13 @@
 .pastry-placeholder {
   display: grid;
   min-height: 160px;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
   padding: 24px;
   text-align: center;
   background: var(--paper);
-  border: 1px dashed #bfa895;
+  border: 1px solid var(--line);
   border-radius: 18px;
 }
 .pastry-placeholder p {
@@ -176,21 +178,73 @@
 .home-facts dt { color: var(--muted); font-size: .9rem; }
 .home-facts dd { margin: 0; font-size: clamp(1rem, 3vw, 1.6rem); font-weight: 700; }
 
-.home-countdown { background: #38231e; color: #fff9ef; padding-block: clamp(30px, 6vw, 80px); }
-.home-countdown[hidden] { display: none; }
-.home-countdown-grid { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 28px; }
+.home-countdown {
+  background: radial-gradient(ellipse at 100% 0%, #643d2b, transparent 64%), #302019;
+  color: #fff9ef;
+  padding-block: clamp(38px, 7vw, 86px);
+}
+.home-countdown-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(22px, 6vw, 72px);
+}
+.home-countdown h2 { margin-bottom: 14px; }
+.home-countdown p { color: #f0d9c3; }
 .home-countdown .eyebrow { color: #f0c994; }
-.home-countdown .btn { margin-top: 10px; background: #fff9ef; color: #38231e; }
+.home-countdown .btn { background: #fff9ef; color: #38231e; }
 .home-countdown .btn:hover { background: #f3e0ca; }
-.countdown-time { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; text-align: center; }
-.countdown-time > div { border: 1px solid #8a6b5a; border-radius: 8px; padding: 12px 2px; }
-.countdown-time span { display: block; font-size: clamp(1.2rem, 3.5vw, 2.4rem); font-variant-numeric: tabular-nums; font-weight: 700; line-height: 1.1; }
-.countdown-time small, .countdown-date { color: #f0d9c3; }
-.countdown-time small { font-size: clamp(.62rem, 1.5vw, .85rem); }
-.countdown-date { margin: 12px 0 0; font-size: .9rem; }
-
+.home-countdown .btn:focus-visible { outline-color: #ffddb8; }
+.countdown-time {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(4px, 1vw, 12px);
+  text-align: center;
+}
+.countdown-time > div {
+  padding: clamp(10px, 2vw, 20px) 2px;
+  border: 1px solid #9b755e;
+  border-radius: clamp(8px, 2vw, 17px);
+  background: linear-gradient(160deg, #754937, #412920);
+}
+.countdown-time span {
+  display: block;
+  font: 400 clamp(1.45rem, 4.6vw, 3.75rem)/1.05 Georgia, serif;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.countdown-time small {
+  display: block;
+  color: #f0d9c3;
+  margin-top: 5px;
+  font-size: clamp(.62rem, 1.5vw, .85rem);
+}
+.countdown-date { margin: 12px 0 0; font-size: .85rem; }
+.countdown-date time { font-weight: 700; }
 @media (max-width: 700px) {
   .home-countdown-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cover-content > * { animation: cover-arrive .7s cubic-bezier(.2, .65, .35, 1) both; }
+  .cover-content h1 { animation-delay: 60ms; }
+  .cover-content .hero-intro { animation-delay: 120ms; }
+  .cover-actions { animation-delay: 180ms; }
+  @keyframes cover-arrive {
+    from { opacity: 0; transform: translateY(13px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .home-facts dl > div, .pastry-gallery .card, .pastry-training .card, .countdown-time > div {
+      animation: scroll-arrive linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 24%;
+    }
+    @keyframes scroll-arrive {
+      from { opacity: .65; transform: translateY(16px); }
+      to { opacity: 1; transform: none; }
+    }
+  }
 }
 .review-layout { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
 .review-layout .panel { margin-bottom:14px; }

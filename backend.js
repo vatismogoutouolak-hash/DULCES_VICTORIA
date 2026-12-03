@@ -156,18 +156,23 @@ export async function watchPendingEnrollments(callback, onError) {
   }, onError);
 }
 
+async function ensureCourse(s, entry) {
+  courseCheck(entry.id);
+  const ref = s.db.doc(s.d, 'courses', entry.id);
+  return s.db.runTransaction(s.d, async transaction => {
+    if ((await transaction.get(ref)).exists()) return 0;
+    transaction.set(ref, {
+      ...entry.course, createdAt: s.db.serverTimestamp(), updatedAt: s.db.serverTimestamp()
+    });
+    return 1;
+  });
+}
+
 export async function adminInitializeCatalog(entries) {
   const s = await adminServices();
   let created = 0;
   for (const entry of entries) {
-    courseCheck(entry.id);
-    const course = s.db.doc(s.d, 'courses', entry.id);
-    // The lesson rules require the course to already exist at the time of writing.
-    created += await s.db.runTransaction(s.d, async tx => {
-      if ((await tx.get(course)).exists()) return 0;
-      tx.set(course, { ...entry.course, createdAt:s.db.serverTimestamp(), updatedAt:s.db.serverTimestamp() });
-      return 1;
-    });
+    created += await ensureCourse(s, entry);
     created += await s.db.runTransaction(s.d, async tx => {
       const refs = entry.lessons.map(lesson => s.db.doc(s.d, 'courses', entry.id, 'lessons', lesson.videoAssetId));
       const snapshots = await Promise.all(refs.map(ref => tx.get(ref)));
@@ -200,10 +205,17 @@ export async function adminGetData() {
     courses: allowedCourses.map(id => ({ id }))
   };
 }
-export async function adminUpdateEnrollment(id, status) {
+export async function adminUpdateEnrollment(id, status, catalog) {
   if (!['active','revoked'].includes(status)) throw new Error('Statut invalide.');
   const s = await adminServices();
   const ref = s.db.doc(s.d, 'enrollments', id);
+  const enrollment = (await s.db.getDocFromServer(ref)).data();
+  if (!enrollment) {
+    throw Object.assign(new Error('Demande introuvable'), {code:'enrollment-missing'});
+  }
+  const entry = catalog.find(item => item.id === enrollment.courseId);
+  // The access rules require a course document, regardless of video publication.
+  if (entry) await ensureCourse(s, entry);
   return s.db.runTransaction(s.d, async tx => {
     const enrollment = (await tx.get(ref)).data();
     if (!enrollment) throw Object.assign(new Error('Demande introuvable'), {code:'enrollment-missing'});

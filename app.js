@@ -71,7 +71,8 @@ function pastryGallery(headingTag = 'h2'){
     <${headingTag} id="creations-title">Nos créations pâtissières</${headingTag}>
     ${cards ? `<div class="cards">${cards}</div>` : `
       <div class="pastry-placeholder">
-        <p>Les photos de nos gâteaux et pâtisseries seront ajoutées prochainement.</p>
+        <p>Gâteaux d’anniversaire, gâteaux de fête et pâtisseries pour vos événements.</p>
+        <a class="btn outline" href="#contact">Parler de ma commande</a>
       </div>`}
   </section>`;
 }
@@ -85,7 +86,7 @@ function home(){
     <div class="container cover-content">
       <p class="eyebrow">Dulces Victoria · Guinée équatoriale</p>
       <h1 id="cover-title">Gâteaux de fête<br>et pâtisseries</h1>
-      <p class="hero-intro">Découvrez nos créations et apprenez à réaliser vos propres desserts avec nos formations vidéo.</p>
+      <p class="hero-intro">Découvrez nos pâtisseries depuis la Guinée équatoriale et apprenez à réaliser vos propres desserts avec nos formations vidéo en français, accessibles où que vous soyez.</p>
       <div class="actions cover-actions">
         <a class="btn light" href="#creations">Voir nos créations</a>
         <a class="btn cover-secondary" href="#formations">Découvrir les formations</a>
@@ -115,7 +116,7 @@ function home(){
           <div><span data-countdown-unit>00</span><small>Minutes</small></div>
           <div><span data-countdown-unit>00</span><small>Secondes</small></div>
         </div>
-        <p class="countdown-date"><time data-countdown-date></time><span> · Heure de Guinée équatoriale</span></p><button class="countdown-pause" data-countdown-pause type="button">Mettre le compteur en pause</button>
+        <p class="countdown-date">Jusqu’au <time data-countdown-date></time><span> · Heure de Guinée équatoriale</span></p><button class="countdown-pause" data-countdown-pause type="button">Mettre le compteur en pause</button>
       </div>
     </div>
   </section>
@@ -453,6 +454,6 @@ setInterval(()=>{
   if (countdown) updateCountdown(countdown);
 }, 1000);
 function applyFilters(){const results=courses.filter(c=>(filter==='all'||c.category===filter)&&`${c.title} ${c.short} ${c.groups.flat(2).join(' ')}`.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(search.normalize('NFD').replace(/[\u0300-\u036f]/g,'')));$('#catalog').innerHTML=results.length?results.map(card).join(''):'<p class="empty" role="status">Aucune formation ne correspond à votre recherche.</p>'}
-document.addEventListener('click',async e=>{const authButton=e.target.closest('[data-auth]');if(authButton){auth(authButton.dataset.auth);return}const en=e.target.closest('[data-enroll]');if(en){enroll(en.dataset.enroll);return}if(e.target.closest('[data-logout]')){try{await backend.logout();toast('Vous êtes déconnecté.')}catch(err){toast(errorMessage(err))}return}const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>{x.classList.toggle('active',x===f);x.setAttribute('aria-pressed',String(x===f))});applyFilters();return}const l=e.target.closest('[data-open-course]');if(l){showLessons(l.dataset.openCourse);return}if(e.target.closest('[data-refresh]'))render();const d=e.target.closest('[data-decision]');if(d){if(d.dataset.decision==='revoked'&&!confirm('Confirmer le retrait ou le refus de cet accès ?'))return;d.disabled=true;try{await backend.adminUpdateEnrollment(d.dataset.id,d.dataset.decision);await adminPage();toast('Accès mis à jour.')}catch(err){toast(errorMessage(err));d.disabled=false}}});document.addEventListener('input',e=>{if(e.target.matches('.search')){search=e.target.value.toLocaleLowerCase('fr');applyFilters()}});
+document.addEventListener('click',async e=>{const authButton=e.target.closest('[data-auth]');if(authButton){auth(authButton.dataset.auth);return}const en=e.target.closest('[data-enroll]');if(en){enroll(en.dataset.enroll);return}if(e.target.closest('[data-logout]')){try{await backend.logout();toast('Vous êtes déconnecté.')}catch(err){toast(errorMessage(err))}return}const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>{x.classList.toggle('active',x===f);x.setAttribute('aria-pressed',String(x===f))});applyFilters();return}const l=e.target.closest('[data-open-course]');if(l){showLessons(l.dataset.openCourse);return}if(e.target.closest('[data-refresh]'))render();const d=e.target.closest('[data-decision]');if(d){if(d.dataset.decision==='revoked'&&!confirm('Confirmer le retrait ou le refus de cet accès ?'))return;d.disabled=true;try{await backend.adminUpdateEnrollment(d.dataset.id,d.dataset.decision,initialCatalog());await adminPage();toast('Accès mis à jour.')}catch(err){toast(errorMessage(err));d.disabled=false}}});document.addEventListener('input',e=>{if(e.target.matches('.search')){search=e.target.value.toLocaleLowerCase('fr');applyFilters()}});
 $('.menu').onclick=()=>{const expanded=$('.menu').getAttribute('aria-expanded')==='true';$('.menu').setAttribute('aria-expanded',String(!expanded));$('#navigation').classList.toggle('open',!expanded)};$('#account').onclick=()=>{if(currentUser)location.hash='espace';else auth('login')};window.addEventListener('hashchange',()=>{$('#navigation').classList.remove('open');$('.menu').setAttribute('aria-expanded','false');render();window.scrollTo(0,0);main.focus({preventScroll:true})});$('#year').textContent=new Date().getFullYear();render();
 try{ready=await backend.backendReady();if(ready)await backend.watchAuth((user,meta={})=>{if (currentUser!==user) stopWatchingStudent();currentUser=user;admin=Boolean(meta.isAdmin);void connectPending(user);$('#account').textContent=user?'Mon espace ↗':'Connexion ↗';if(['#espace','#inscription','#admin','#admin-contenu','#contact'].includes(location.hash))render()})}catch(err){console.error('Backend unavailable:',err?.code||err?.message)}
