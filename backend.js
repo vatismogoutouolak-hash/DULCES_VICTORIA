@@ -108,6 +108,14 @@ export async function requestEnrollment(courseId) {
     return value;
   });
 }
+export async function watchStudentEnrollments(callback, onError) {
+  const s = await current();
+  const query = s.db.query(s.db.collection(s.d, 'enrollments'), s.db.where('userId', '==', s.user.uid));
+  return s.db.onSnapshot(query, {includeMetadataChanges:true}, snapshot => {
+    if (!snapshot.metadata.fromCache) callback(snapshot.docs.map(doc => ({id:doc.id, ...doc.data()})));
+  }, onError);
+}
+
 export async function getStudentData() {
   const s = await current();
   const [enrollments, progress] = await Promise.all([
@@ -143,21 +151,28 @@ async function adminServices() {
 export async function watchPendingEnrollments(callback, onError) {
   const s = await adminServices();
   const pending = s.db.query(s.db.collection(s.d, 'enrollments'), s.db.where('status', '==', 'pending'));
-  return s.db.onSnapshot(pending, snapshot => callback(snapshot.docs.map(doc => doc.id)), onError);
+  return s.db.onSnapshot(pending, {includeMetadataChanges:true}, snapshot => {
+    if (!snapshot.metadata.fromCache) callback(snapshot.docs.map(doc => doc.id));
+  }, onError);
+}
+
+async function ensureCourse(s, entry) {
+  courseCheck(entry.id);
+  const ref = s.db.doc(s.d, 'courses', entry.id);
+  return s.db.runTransaction(s.d, async transaction => {
+    if ((await transaction.get(ref)).exists()) return 0;
+    transaction.set(ref, {
+      ...entry.course, createdAt: s.db.serverTimestamp(), updatedAt: s.db.serverTimestamp()
+    });
+    return 1;
+  });
 }
 
 export async function adminInitializeCatalog(entries) {
   const s = await adminServices();
   let created = 0;
   for (const entry of entries) {
-    courseCheck(entry.id);
-    const course = s.db.doc(s.d, 'courses', entry.id);
-    // The lesson rules require the course to already exist at the time of writing.
-    created += await s.db.runTransaction(s.d, async tx => {
-      if ((await tx.get(course)).exists()) return 0;
-      tx.set(course, { ...entry.course, createdAt:s.db.serverTimestamp(), updatedAt:s.db.serverTimestamp() });
-      return 1;
-    });
+    created += await ensureCourse(s, entry);
     created += await s.db.runTransaction(s.d, async tx => {
       const refs = entry.lessons.map(lesson => s.db.doc(s.d, 'courses', entry.id, 'lessons', lesson.videoAssetId));
       const snapshots = await Promise.all(refs.map(ref => tx.get(ref)));
@@ -190,10 +205,33 @@ export async function adminGetData() {
     courses: allowedCourses.map(id => ({ id }))
   };
 }
-export async function adminUpdateEnrollment(id, status) {
+export async function adminUpdateEnrollment(id, status, catalog) {
   if (!['active','revoked'].includes(status)) throw new Error('Statut invalide.');
   const s = await adminServices();
-  await s.db.updateDoc(s.db.doc(s.d,'enrollments',id), {status,updatedAt:s.db.serverTimestamp()});
+  const ref = s.db.doc(s.d, 'enrollments', id);
+  const enrollment = (await s.db.getDocFromServer(ref)).data();
+  if (!enrollment) {
+    throw Object.assign(new Error('Demande introuvable'), {code:'enrollment-missing'});
+  }
+  const entry = catalog.find(item => item.id === enrollment.courseId);
+  // The access rules require a course document, regardless of video publication.
+  if (entry) await ensureCourse(s, entry);
+  return s.db.runTransaction(s.d, async tx => {
+    const enrollment = (await tx.get(ref)).data();
+    if (!enrollment) throw Object.assign(new Error('Demande introuvable'), {code:'enrollment-missing'});
+    if (status === 'active') {
+      const course = (await tx.get(s.db.doc(s.d, 'courses', enrollment.courseId))).data();
+      if (course?.status !== 'published') {
+        throw Object.assign(new Error('Module indisponible'), {code:'course-not-published'});
+      }
+      const profile = (await tx.get(s.db.doc(s.d, 'users', enrollment.userId))).data();
+      if (profile?.status !== 'active') {
+        throw Object.assign(new Error('Profil inactif'), {code:'student-inactive'});
+      }
+    }
+    if (enrollment.status !== status) tx.update(ref, {status, updatedAt:s.db.serverTimestamp()});
+    return status;
+  });
 }
 export async function adminSaveLesson(courseId, lesson) {
   courseCheck(courseId);

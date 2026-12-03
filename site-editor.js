@@ -145,7 +145,7 @@ export function updateCountdown(section, now = Date.now()) {
   const deadline = countdownDeadline(section.dataset.deadline);
   const remaining = Math.ceil((deadline - now) / 1000);
   section.hidden = !(remaining > 0);
-  if (section.hidden) return;
+  if (section.hidden || section.dataset.paused === "true") return;
   const values = [Math.floor(remaining / 86400), Math.floor(remaining / 3600) % 24,
     Math.floor(remaining / 60) % 60, remaining % 60];
   section.querySelectorAll('[data-countdown-unit]').forEach((node, index) => {
@@ -170,6 +170,13 @@ function configureCountdown(root, edits) {
     date.dateTime = new Date(deadline).toISOString();
     date.textContent = countdownDateFormat.format(deadline);
   }
+  const pause = section.querySelector('[data-countdown-pause]');
+  if (pause) pause.onclick = () => {
+    const paused = section.dataset.paused !== 'true';
+    section.dataset.paused = String(paused);
+    pause.textContent = paused ? 'Reprendre le compteur' : 'Mettre le compteur en pause';
+    if (!paused) updateCountdown(section);
+  };
   updateCountdown(section);
 }
 
