@@ -1,5 +1,6 @@
 const themeLabels = { cocoa: 'Cacao', terra: 'Accent', cream: 'Fond', ink: 'Texte' };
-const themeDefaults = { cocoa: '#38231e', terra: '#a45c3c', cream: '#fbf7f1', ink: '#38231e' };
+const themeDefaults = { cocoa: '#45162f', terra: '#8e255e', cream: '#fcf5f9', ink: '#3d1830' };
+const officialLogo = '/logo-dulces-victoria.webp';
 const pages = { home: 'accueil', student: 'espace', admin: 'admin' };
 const own = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 const map = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
@@ -195,7 +196,7 @@ export function applyEditorialPage(root, data, route) {
 export function applyGlobalContent(data) {
   const legacyHome = parse(data?.pages?.home);
   const global = {...legacyHome, ...readEditorialPage(data, 'site')};
-  const theme = map(data?.theme);
+  const theme = global.brandPalette === 'official' ? map(data?.theme) : {};
   for (const name of Object.keys(themeLabels)) {
     if (color(theme[name])) document.documentElement.style.setProperty(`--${name}`, theme[name]);
     else document.documentElement.style.removeProperty(`--${name}`);
@@ -206,15 +207,10 @@ export function applyGlobalContent(data) {
     if (!globalFields.has(root)) globalFields.set(root, inspect(root));
     applyFields(globalFields.get(root), readEditorialPage(data, route));
     root.querySelectorAll('.brand').forEach(brand => {
-      brand.querySelector('[data-cms-logo]')?.remove();
-      const logo = safeEditorialURL(global.logo, true);
-      brand.classList.toggle('cms-brand-logo', !!logo);
-      if (!logo) return;
-      const image = document.createElement('img');
-      image.src = logo;
-      image.alt = text(global.logoAlt, 120) || 'Dulces Victoria';
-      image.dataset.cmsLogo = '';
-      brand.append(image);
+      const image = brand.querySelector('img');
+      if (!image) return;
+      image.src = safeEditorialURL(global.brandLogo, true) || officialLogo;
+      image.alt = text(global.brandLogoAlt, 120) || 'Dulces Victoria';
     });
   }
 }
@@ -339,19 +335,19 @@ export async function mountSiteEditor(target, opts) {
   function paint() {
     if (active === 'site') {
       preview.replaceChildren();
-      for (const key of ['cocoa','terra','cream','ink']) preview.style.setProperty(`--${key}`, color(draft.theme[key]) ? draft.theme[key] : themeDefaults[key]);
+      for (const key of ['cocoa','terra','cream','ink']) preview.style.setProperty(`--${key}`, readEditorialPage(draft,'site').brandPalette === 'official' && color(draft.theme[key]) ? draft.theme[key] : themeDefaults[key]);
       const heading = document.createElement('h3');
       heading.textContent = 'Dulces Victoria';
-      const logo = safeEditorialURL(selected().logo, true);
+      const logo = safeEditorialURL(selected().brandLogo, true) || officialLogo;
       if (logo) {
         const image = document.createElement('img');
         image.src = logo;
-        image.alt = text(selected().logoAlt, 120) || 'Dulces Victoria';
+        image.alt = text(selected().brandLogoAlt, 120) || 'Dulces Victoria';
         preview.append(image);
       } else preview.append(heading);
       return;
     }
-    for (const key of Object.keys(themeLabels)) preview.style.setProperty(`--${key}`, color(draft.theme[key]) ? draft.theme[key] : themeDefaults[key]);
+    for (const key of Object.keys(themeLabels)) preview.style.setProperty(`--${key}`, readEditorialPage(draft,'site').brandPalette === 'official' && color(draft.theme[key]) ? draft.theme[key] : themeDefaults[key]);
     preview.replaceChildren(source.cloneNode(true));
     const root = preview.firstElementChild;
     const sections = sectionList(root);
@@ -372,16 +368,14 @@ export async function mountSiteEditor(target, opts) {
     fields.replaceChildren();
     const data = selected();
     if (active === 'site') {
-      fields.append(imageControl('Logo', text(data.logo, 125000), value => record({logo:value})));
-      fields.append(control('Description du logo', data.logoAlt, value => record({logoAlt:value}), 'text', 120));
+      fields.append(imageControl('Logo', text(data.brandLogo, 125000) || officialLogo, value => record({brandLogo:value})));
+      fields.append(control('Description du logo', data.brandLogoAlt, value => record({brandLogoAlt:value}), 'text', 120));
       const theme = group('Couleurs globales');
       theme.open = true;
-      for (const [key,label] of Object.entries(themeLabels)) theme.append(control(label, draft.theme[key] || themeDefaults[key], value => {
+      for (const [key,label] of Object.entries(themeLabels)) theme.append(control(label, (data.brandPalette === 'official' && draft.theme[key]) || themeDefaults[key], value => {
+        if (selected().brandPalette !== 'official') draft.theme = {...themeDefaults};
         draft.theme[key]=value;
-        dirty=true;
-        changeSerial++;
-        say('Modifications non enregistrées.');
-        paint();
+        record({brandPalette:'official'});
       }, 'color'));
       paint();
       return;

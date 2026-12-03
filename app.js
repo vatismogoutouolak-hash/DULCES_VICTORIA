@@ -612,39 +612,48 @@ function cmsTemplate(route) {
   }
   return '';
 }
-let factsAnimated = false;
+let factsObserver;
+let factsFrame;
 function animateHomeFacts() {
+  factsObserver?.disconnect();
+  cancelAnimationFrame(factsFrame);
   const section = main.querySelector('.home-facts');
-  if (!section || factsAnimated || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const observer = new IntersectionObserver(([entry]) => {
-    if (!section.isConnected || factsAnimated) { observer.disconnect(); return; }
-    if (!entry.isIntersecting) return;
-    observer.disconnect();
-    factsAnimated = true;
+  if (!section || matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+  const counters = [...section.querySelectorAll('dd')].flatMap(node => {
+    const match = node.textContent.match(/^(.*?)([0-9]{1,3})([^0-9]*)$/);
+    if (!match) return [];
+    const label = node.textContent;
+    const accessible = document.createElement('span');
+    accessible.className = 'visually-hidden';
+    accessible.textContent = label;
+    const display = document.createElement('span');
+    display.setAttribute('aria-hidden','true');
+    display.textContent = label;
+    node.replaceChildren(accessible,display);
+    return [{display,match,label}];
+  });
+  factsObserver = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) {
+      cancelAnimationFrame(factsFrame);
+      section.classList.remove('facts-in-view');
+      for (const {display,label} of counters) display.textContent = label;
+      return;
+    }
     section.classList.add('facts-in-view');
-    const counters = [...section.querySelectorAll('dd')].flatMap(node => {
-      const label = node.textContent;
-      const match = label.match(/^(.*?)([0-9]{1,3})([^0-9]*)$/);
-      if (!match) return [];
-      const display = document.createElement('span');
-      display.setAttribute('aria-hidden','true');
-      const accessible = document.createElement('span');
-      accessible.className = 'visually-hidden';
-      accessible.textContent = label;
-      node.replaceChildren(accessible,display);
-      return [[display,match,label]];
-    });
     const start = performance.now();
     const tick = now => {
-      const elapsed = Math.min((now-start)/850,1);
-      for (const [display,[,prefix,total,suffix],label] of counters) {
-        display.textContent = elapsed === 1 ? label : prefix + Math.round(Number(total)*(1-(1-elapsed)**3)) + suffix;
-      }
-      if (elapsed < 1) requestAnimationFrame(tick);
+      let pending = false;
+      counters.forEach(({display,match:[,prefix,total,suffix],label},index) => {
+        const elapsed = Math.max(0,Math.min((now-start-index*130)/1100,1));
+        const value = Math.round(Number(total)*(1-(1-elapsed)**3));
+        display.textContent = elapsed === 1 ? label : prefix + value + suffix;
+        pending ||= elapsed < 1;
+      });
+      if (pending) factsFrame = requestAnimationFrame(tick);
     };
-    requestAnimationFrame(tick);
-  },{threshold:.25});
-  observer.observe(section);
+    factsFrame = requestAnimationFrame(tick);
+  },{threshold:.35});
+  factsObserver.observe(section);
 }
 function render() {
   const hash = location.hash;
@@ -677,7 +686,7 @@ function render() {
   const route = location.hash.slice(1) || 'accueil';
   if (Object.hasOwn(cmsLabels,route) && !Object.hasOwn(cmsChrome,route) && route!=='admin' && route!=='site' &&
     (route!=='espace' || (!authLoading && !currentUser))) applyEditorialPage(main,publishedSiteContent,route);
-  if (route === 'accueil') animateHomeFacts();
+  animateHomeFacts();
 }
 new MutationObserver(()=>{
   if (location.hash!=='#admin' || !currentUser || !admin) return;
@@ -703,7 +712,7 @@ setInterval(()=>{
 }, 1000);
 function applyFilters(){const results=courses.filter(c=>(filter==='all'||c.category===filter)&&`${c.title} ${c.short} ${c.groups.flat(2).join(' ')}`.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(search.normalize('NFD').replace(/[\u0300-\u036f]/g,'')));$('#catalog').innerHTML=results.length?results.map(card).join(''):'<p class="empty" role="status">Aucune formation ne correspond à votre recherche.</p>'}
 document.addEventListener('click',async e=>{if(e.target.closest('[data-admin-retry]')){location.reload();return}const authButton=e.target.closest('[data-auth]');if(authButton){auth(authButton.dataset.auth);return}const en=e.target.closest('[data-enroll]');if(en){enroll(en.dataset.enroll);return}if(e.target.closest('[data-logout]')){try{await backend.logout();toast('Vous êtes déconnecté.')}catch(err){toast(errorMessage(err))}return}const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>{x.classList.toggle('active',x===f);x.setAttribute('aria-pressed',String(x===f))});applyFilters();return}if(e.target.closest('[data-refresh]'))render();const d=e.target.closest('[data-decision]');if(d){if(d.dataset.decision==='revoked'&&!confirm('Confirmer le retrait ou le refus de cet accès ?'))return;d.disabled=true;try{await backend.adminUpdateEnrollment(d.dataset.id,d.dataset.decision,initialCatalog());await adminPage();toast('Accès mis à jour.')}catch(err){toast(errorMessage(err));d.disabled=false}}});document.addEventListener('input',e=>{if(e.target.matches('.search')){search=e.target.value.toLocaleLowerCase('fr');applyFilters()}});
-$('.menu').onclick=()=>{const expanded=$('.menu').getAttribute('aria-expanded')==='true';$('.menu').setAttribute('aria-expanded',String(!expanded));$('#navigation').classList.toggle('open',!expanded)};$('#account').onclick=()=>{if(currentUser)location.hash='espace';else auth('login')};window.addEventListener('hashchange',()=>{$('#navigation').classList.remove('open');$('.menu').setAttribute('aria-expanded','false');render();window.scrollTo(0,0);main.focus({preventScroll:true})});$('#year').textContent=new Date().getFullYear();render();
+$('.menu').onclick=()=>{const expanded=$('.menu').getAttribute('aria-expanded')==='true';$('.menu').setAttribute('aria-expanded',String(!expanded));$('.menu').setAttribute('aria-label',expanded?'Ouvrir le menu':'Fermer le menu');$('#navigation').classList.toggle('open',!expanded)};$('#account').onclick=()=>{if(currentUser)location.hash='espace';else auth('login')};window.addEventListener('hashchange',()=>{$('#navigation').classList.remove('open');$('.menu').setAttribute('aria-expanded','false');$('.menu').setAttribute('aria-label','Ouvrir le menu');render();window.scrollTo(0,0);main.focus({preventScroll:true})});$('#year').textContent=new Date().getFullYear();render();
 try {
   ready = await backend.backendReady();
   if (ready) {

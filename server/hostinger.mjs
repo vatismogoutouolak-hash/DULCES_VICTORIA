@@ -8,7 +8,7 @@ import video from '../api/video.js';
 import stream from '../api/stream.js';
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 // Deliberate public allowlist: never serve source, environment, credentials or videos.
-const PUBLIC=new Map([['/','index.html'],['/index.html','index.html'],['/app.js','app.js'],['/backend.js','backend.js'],['/site-editor.js','site-editor.js'],['/style.css','style.css'],['/robots.txt','robots.txt'],['/cover.webp','cover.webp'],['/cover-mobile.webp','cover-mobile.webp']]);
+const PUBLIC=new Map([['/','index.html'],['/index.html','index.html'],['/app.js','app.js'],['/backend.js','backend.js'],['/site-editor.js','site-editor.js'],['/style.css','style.css'],['/robots.txt','robots.txt'],['/cover.webp','cover.webp'],['/cover-mobile.webp','cover-mobile.webp'],['/logo-dulces-victoria.webp','logo-dulces-victoria.webp'],['/icone-dulces-victoria.webp','icone-dulces-victoria.webp']]);
 const LEGACY = new Map([
   ['/inscription.html','#inscription'], ['/espace.html','#espace'], ['/administration.html','#admin'],
   ['/formations.html','#formations'], ['/creations.html','#creations'], ['/ecole.html','#a-propos'], ['/aide.html','#faq'],
