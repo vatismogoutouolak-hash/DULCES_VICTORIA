@@ -22,6 +22,24 @@ export function validatedCourseRating(value) {
   return {average, count};
 }
 
+export const reviewCountries = {
+  CM:'Cameroun', CI:'Côte d’Ivoire', BJ:'Bénin', TG:'Togo', GQ:'Guinée équatoriale',
+  CA:'Canada', FR:'France'
+};
+const reviewLimit = 20;
+
+export function readStudentReviews(data) {
+  if (!Array.isArray(data)) return [];
+  return data.slice(0, reviewLimit).flatMap(value => {
+    const entry = map(value);
+    const name = text(entry.name,80).trim();
+    const quote = text(entry.quote,600).trim();
+    if (!name || !quote || !validatedCourseRating({average:entry.score,count:1}) || entry.consent!==true) return [];
+    return [{name,quote,score:entry.score,country:own(reviewCountries,entry.country)?entry.country:'',
+      photo:safeEditorialURL(entry.photo,true)}];
+  });
+}
+
 export function contentRevision(document) {
   const revision = parse(document?.pages?.home).spa?.revision;
   if (typeof revision === 'string' && /^[a-f0-9-]{36}$/i.test(revision)) return revision;
@@ -413,6 +431,57 @@ export async function mountSiteEditor(target, opts) {
         field.append(input);
         box.append(field);
       }
+      const written = group('Témoignages des élèves');
+      const reviews = Array.isArray(data.reviews) ? data.reviews.slice(0,reviewLimit) : [];
+      const update = (index, patch) => {
+        const entries = selected().reviews.slice();
+        entries[index] = {...entries[index],...patch};
+        record({reviews:entries});
+      };
+      reviews.forEach((value,index) => {
+        const review = map(value);
+        const fieldset = document.createElement('fieldset');
+        const heading = document.createElement('legend');
+        heading.textContent = `Témoignage ${index+1}`;
+        fieldset.append(heading,
+          control('Nom à afficher',review.name,value=>update(index,{name:value}),'text',80),
+          control('Témoignage',review.quote,value=>update(index,{quote:value}),'textarea',600));
+        const country = document.createElement('select');
+        for (const [key,label] of [['','Pays non indiqué'],...Object.entries(reviewCountries)]) country.add(new Option(label,key));
+        country.value = review.country || '';
+        country.onchange = () => update(index,{country:country.value});
+        const countryLabel = document.createElement('label');
+        countryLabel.append('Pays',country);
+        const score = document.createElement('input');
+        score.type='number';
+        score.min='1';
+        score.max='5';
+        score.step='0.1';
+        score.value=review.score ?? '';
+        score.oninput=()=>update(index,{score:score.valueAsNumber});
+        const scoreLabel=document.createElement('label');
+        scoreLabel.append('Note sur 5',score);
+        const consent=document.createElement('input');
+        consent.type='checkbox';
+        consent.checked=review.consent===true;
+        consent.onchange=()=>update(index,{consent:consent.checked});
+        const consentLabel=document.createElement('label');
+        consentLabel.append(consent,' Accord de publication du texte et, le cas échéant, de la photo');
+        const remove=document.createElement('button');
+        remove.type='button';
+        remove.textContent='Retirer ce témoignage';
+        remove.onclick=()=>{record({reviews:selected().reviews.filter((_,i)=>i!==index)});draw();fields.querySelector('[data-student-reviews]').open=true;};
+        fieldset.append(countryLabel,scoreLabel,
+          imageControl('Photo facultative',text(review.photo,125000),value=>update(index,{photo:value})),consentLabel,remove);
+        written.append(fieldset);
+      });
+      const add=document.createElement('button');
+      add.type='button';
+      add.textContent='Ajouter un témoignage';
+      add.disabled=reviews.length>=reviewLimit;
+      add.onclick=()=>{record({reviews:[...reviews,{}]});draw();fields.querySelector('[data-student-reviews]').open=true;};
+      written.dataset.studentReviews='';
+      written.append(add);
       const hint = document.createElement('p');
       hint.textContent = 'Renseignez la moyenne et le nombre d’avis recueillis. Laissez les deux champs vides si aucun avis n’est publié.';
       box.append(hint);

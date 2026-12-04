@@ -1,5 +1,5 @@
 import * as backend from './backend.js';
-import {applyEditorialPage, applyGlobalContent, mountSiteEditor, readEditorialPage, validatedCourseRating, updateCountdown} from './site-editor.js';
+import {applyEditorialPage, applyGlobalContent, mountSiteEditor, readEditorialPage, readStudentReviews, reviewCountries, validatedCourseRating, updateCountdown} from './site-editor.js';
 const $=(s,r=document)=>r.querySelector(s);const main=$('#main'),modal=$('#modal'),content=$('#modal-content');let currentUser=null,admin=false,adminCheckFailed=false,authLoading=true,ready=false,lastFocus=null,filter='all',search='';
 const studentRoute = () => location.hash === '#inscription' || /^#espace(?:\/|$)/.test(location.hash);
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -52,24 +52,55 @@ modal.querySelector('.close').onclick=()=>modal.close();modal.addEventListener('
 const unavailable='<div class="notice">Les inscriptions en ligne seront ouvertes après activation de la plateforme. Vous pouvez déjà consulter tous les programmes.</div>';
 const price = '<div class="course-price"><strong>19 990 FCFA</strong><del>50 000 FCFA</del><span class="tag">−60 %</span></div>';
 const ratingNumber = new Intl.NumberFormat('fr-FR', {maximumFractionDigits:2});
-function courseRating(course) {
-  const {rating: input} = readEditorialPage(publishedSiteContent, `formation/${course.id}`);
-  const rating = validatedCourseRating(input);
-  if (!rating) return '';
-  const score = ratingNumber.format(rating.average);
+function courseReviewData(course) {
+  return readEditorialPage(publishedSiteContent, `formation/${course.id}`);
+}
+function reviewLink(course) {
+  const message=encodeURIComponent(`Bonjour Dulces Victoria, je souhaite partager mon avis sur la formation « ${course.title} ».`);
+  return `https://wa.me/240555250967?text=${message}`;
+}
+function courseStars(average) {
   const starPath = 'M12 2.8l2.84 5.75 6.34.92-4.59 4.48 1.09 6.32L12 17.29l-5.68 2.98 1.09-6.32-4.59-4.48 6.34-.92L12 2.8z';
   const icon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${starPath}"/></svg>`;
   const stars = Array.from({length:5}, (_, index) => {
-    const fill = Math.max(0, Math.min(1, rating.average - index)) * 100;
+    const fill = Math.max(0, Math.min(1, average - index)) * 100;
     return `<span class="course-star">${icon}<span class="course-star-fill" style="--star-fill:${fill}%">${icon}</span></span>`;
   }).join('');
-  return `<div class="course-rating" data-cms-exclude>
-    <span class="course-stars" aria-hidden="true">${stars}</span>
-    <strong aria-label="${score} sur 5">${score}/5</strong>
-    <span>${ratingNumber.format(rating.count)} avis</span>
-  </div>`;
+  return `<span class="course-stars" aria-hidden="true">${stars}</span>`;
+}
+function courseRating(course,reviews) {
+  const {rating: input}=courseReviewData(course);
+  const rating=reviews.length
+    ? {average:reviews.reduce((sum,entry)=>sum+entry.score,0)/reviews.length,count:reviews.length}
+    : validatedCourseRating(input);
+  const label=rating ? `<strong aria-label="${ratingNumber.format(rating.average)} sur 5">${ratingNumber.format(rating.average)}/5</strong>
+    <span>${ratingNumber.format(rating.count)} avis</span>`
+    : `<a class="text-link" href="${reviewLink(course)}" target="_blank" rel="noopener noreferrer">Donner mon avis</a>`;
+  return `<div class="course-rating" data-cms-exclude>${courseStars(rating?.average ?? 0)}${label}</div>`;
+}
+function studentReview(review,compact=false) {
+  const location=reviewCountries[review.country];
+  const flag=review.country ? [...review.country].map(letter=>String.fromCodePoint(letter.charCodeAt(0)+127397)).join('') : '';
+  const avatar=review.photo
+    ? `<img src="${escape(review.photo)}" alt="" width="36" height="36" loading="lazy">`
+    : `<span class="review-avatar" aria-hidden="true">${escape([...review.name][0].toLocaleUpperCase('fr'))}</span>`;
+  const quote=compact && review.quote.length>160 ? review.quote.slice(0,159).trimEnd()+'…' : review.quote;
+  return `<figure class="student-review">
+    <figcaption>${avatar}<span><strong>${escape(review.name)}</strong>
+      ${location ? `<small><span aria-hidden="true">${flag}</span> ${location}</small>` : ''}</span></figcaption>
+    <blockquote>${escape(quote)}</blockquote>
+    ${compact ? '' : `<div class="course-rating">${courseStars(review.score)} <span>${ratingNumber.format(review.score)}/5</span></div>`}
+  </figure>`;
+}
+function courseTestimonials(course) {
+  const reviews=readStudentReviews(courseReviewData(course).reviews);
+  return `<section class="container section course-testimonials" data-cms-exclude aria-label="Avis des élèves">
+    <div class="head"><h2>Avis des élèves</h2><a class="btn outline small" href="${reviewLink(course)}" target="_blank" rel="noopener noreferrer">Partager mon expérience</a></div>
+    ${reviews.length ? `<div class="student-reviews-grid">${reviews.map(review=>studentReview(review)).join('')}</div>` : ''}
+  </section>`;
 }
 function card(c) {
+  const reviews=readStudentReviews(courseReviewData(c).reviews);
   return `<article class="card course-card">
     <a class="card-image" href="#formation/${c.id}" aria-label="Découvrir ${escape(c.title)}">
       <img src="${studentPhoto(c)}" alt="Création Dulces Victoria" loading="lazy" decoding="async" width="800" height="560">
@@ -77,7 +108,8 @@ function card(c) {
     <div class="card-body">
       <div class="course-card-labels"><span class="course-module">Module ${Number(c.number)}</span><span>Débutant</span></div>
       <h3><a href="#formation/${c.id}">${c.title}</a></h3>
-      ${courseRating(c)}
+      ${courseRating(c,reviews)}
+      ${reviews.length ? studentReview(reviews[0],true) : ''}
       <div class="card-bottom">${price}
         <a class="btn small course-card-link" href="#formation/${c.id}">Voir la formation <span aria-hidden="true">→</span></a>
       </div>
@@ -241,6 +273,7 @@ function coursePage(c) {
       ${request}<p class="meta course-terms">L’école traite les demandes manuellement. Aucun paiement en ligne.</p>
     </aside>
   </section>
+  ${courseTestimonials(c)}
   <section class="container section course-related">
     <div class="head"><h2>Découvrez aussi</h2><a class="text-link" href="#formations">Tous les modules →</a></div>
     <div class="cards">${courses.filter(other=>other.id!==c.id).map(card).join('')}</div>
