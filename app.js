@@ -86,8 +86,9 @@ function studentReview(review,compact=false) {
     : `<span class="review-avatar" aria-hidden="true">${escape([...review.name][0].toLocaleUpperCase('fr'))}</span>`;
   const quote=compact && review.quote.length>160 ? review.quote.slice(0,159).trimEnd()+'…' : review.quote;
   return `<figure class="student-review">
+    ${!compact && review.creationPhoto ? `<img class="review-creation" src="${escape(review.creationPhoto)}" alt="Réalisation de ${escape(review.name)}" loading="lazy" decoding="async" width="400" height="280">` : ''}
     <figcaption>${avatar}<span><strong>${escape(review.name)}</strong>
-      ${location ? `<small><span aria-hidden="true">${flag}</span> ${location}</small>` : ''}</span></figcaption>
+      ${location ? `<small><span aria-hidden="true">${flag}</span> ${location}</small>` : ''}${review.course ? `<small>Module ${Number(review.course.number)} · ${escape(review.course.title)}</small>` : ''}</span></figcaption>
     <blockquote>${escape(quote)}</blockquote>
     ${compact ? '' : `<div class="course-rating">${courseStars(review.score)} <span>${ratingNumber.format(review.score)}/5</span></div>`}
   </figure>`;
@@ -116,7 +117,8 @@ function card(c) {
     </div>
   </article>`;
 }
-function catalog(home=false){return `<section class="section container"><div class="head"><div><p class="eyebrow">FORMATIONS VIDÉO</p><h2>Apprendre la pâtisserie</h2></div><p>Trois modules vidéo pour débuter en pâtisserie. Découvrez le programme de chaque formation.</p></div>${home?'':`<div class="catalog-tools"><div class="filters" role="group" aria-label="Catégories"><button class="filter active" data-filter="all" aria-pressed="true">Toutes les formations</button><button class="filter" data-filter="cakes" aria-pressed="false">Gâteaux d’anniversaire</button><button class="filter" data-filter="commerce" aria-pressed="false">Pots & biscuits</button></div><input class="search" type="search" aria-label="Rechercher une formation" placeholder="Rechercher une formation…"></div>`}<div class="cards" id="catalog">${courses.map(card).join('')}</div><p class="meta" style="margin-top:20px">Programme validé · Photos d’illustration. Accès aux vidéos après validation.</p></section>`}
+function catalog(home=false){return `<section class="section container"><div class="head"><div><p class="eyebrow">FORMATIONS VIDÉO</p><h2>Apprendre la pâtisserie</h2></div><p>Trois modules vidéo pour débuter en pâtisserie. Découvrez le programme de chaque formation.</p></div>${home?'':`<div class="catalog-tools"><div class="filters" role="group" aria-label="Catégories"><button class="filter active" data-filter="all" aria-pressed="true">Toutes les formations</button><button class="filter" data-filter="cakes" aria-pressed="false">Gâteaux d’anniversaire</button><button class="filter" data-filter="commerce" aria-pressed="false">Pots & biscuits</button></div><input class="search" type="search" aria-label="Rechercher une formation" placeholder="Rechercher une formation…"></div>`} ${home ? `<div class="course-chooser" data-cms-exclude><h3>Que voulez-vous apprendre à réaliser ?</h3><div>${courses.map((c,i)=>`<a class="btn outline small" href="#formation/${c.id}">${courseChoices[i]}</a>`).join('')}</div></div>` : ''}
+<div class="cards" id="catalog">${courses.map(card).join('')}</div>${home?learningPath():''}<p class="meta" style="margin-top:20px">Programme validé · Photos d’illustration. Accès aux vidéos après validation.</p></section>`}
 const creations = [
   ["bouquet-rose", "Bouquet rose et ivoire", "Un gâteau d’anniversaire ivoire coiffé de sphères roses et d’un bouquet de fleurs.", 750, 1000],
   ["licorne-doree", "Licorne dorée", "Une corne dorée et des rosettes roses et ivoire pour un anniversaire sur le thème de la licorne.", 1003, 1080],
@@ -142,6 +144,32 @@ const creations = [
   ['0048', 'Anniversaire féerique', 'Un gâteau à étages aux couleurs pastel, avec un personnage et un chiffre personnalisable.', 652, 960],
 ];
 
+const creationCategories = [
+  ['all','Toutes'],
+  ['anniversaire','Anniversaires',['bouquet-rose','licorne-doree','noeud-ivoire','ruban-rouge','petites-voitures','0041','0030','0027','0028','0036','0039','0040','0043','0044','0048']],
+  ['mariage','Mariages et cérémonies',['piece-florale','atelier-piece-florale','0031','rose-et-bleu','0045']],
+  ['desserts','Desserts en pot',['desserts-en-pot','pots-chocolat']]
+];
+
+function creationFilters(id) {
+  return `<div class="creation-filters" role="group" aria-label="Filtrer les créations" data-cms-exclude>
+    ${creationCategories.map(([key,label])=>`<button class="filter" type="button" data-creation-filter="${key}" aria-controls="${id}" aria-pressed="${key==='all'}">${label}</button>`).join('')}
+  </div>`;
+}
+
+function showCreation(id) {
+  const item=creations.find(creation=>creation[0]===id);
+  if (!item) return;
+  const [,name,description,width,height]=item;
+  const image=`/creations/gateau-${id}.webp`;
+  const course=courses.find(entry=>studentPhoto(entry)===image);
+  openModal(`<div class="creation-detail"><h2 id="modal-title">${escape(name)}</h2>
+    <img src="${image}" alt="${escape(name)}" width="${width}" height="${height}">
+    <p>${escape(description)}</p>
+    ${course ? `<a class="btn small" href="#formation/${course.id}">Voir le module ${Number(course.number)} →</a>` : ''}
+  </div>`);
+}
+
 function pastryGallery(headingTag = 'h2'){
   const full = headingTag === 'h1';
   const featured = full ? creations : creations.slice(0, 3);
@@ -149,8 +177,8 @@ function pastryGallery(headingTag = 'h2'){
     const image = `/creations/gateau-${id}.webp`;
     const message = encodeURIComponent(`Bonjour Dulces Victoria, je souhaite un devis pour une réalisation inspirée de votre création « ${name} ». Pouvez-vous me renseigner ?`);
     return `
-      <article class="card creation-card">
-        <a class="creation-photo" href="${image}" target="_blank" rel="noopener noreferrer" aria-label="Agrandir la photo de la création ${escape(name)}">
+      <article class="card creation-card" data-creation-item="${id}">
+        <a class="creation-photo" data-creation-preview="${id}" href="${image}" target="_blank" rel="noopener noreferrer" aria-label="Agrandir la photo de la création ${escape(name)}">
           <img src="${image}" alt="${escape(name)}" loading="lazy" decoding="async" width="${width}" height="${height}">
         </a>
         <div class="card-body">
@@ -166,29 +194,54 @@ function pastryGallery(headingTag = 'h2'){
       <${headingTag} id="creations-title">Nos créations pâtissières</${headingTag}>
       <p>Découvrez des gâteaux réalisés par Dulces Victoria en Guinée équatoriale. Choisissez une création et contactez-nous pour l’adapter à votre événement.</p>
     </div>
-    <div class="cards creation-grid">${cards}</div>
+    ${creationFilters('creation-grid')}
+    <div class="cards creation-grid" id="creation-grid">${cards}</div>
     ${full ? '' : '<a class="btn creation-more" href="#creations">Voir toutes nos créations</a>'}
   </section>`;
 }
 
 function showcase() {
   const selection = [0, 1, 2, 5, 7, 8, 9, 3].map(index => creations[index]);
-  const tiles = selection.map(([id,name]) => `<figure>
-    <img src="/creations/apercu-${id}.webp" alt="" width="210" height="204" loading="lazy" decoding="async">
-    <figcaption>${escape(name)}</figcaption></figure>`).join('');
+  const tiles = selection.map(([id,name]) => `<figure data-creation-item="${id}">
+    <button type="button" data-creation-preview="${id}">
+      <img src="/creations/apercu-${id}.webp" alt="" width="210" height="204" loading="lazy" decoding="async">
+      <span>${escape(name)}</span>
+    </button></figure>`).join('');
   return `<section class="preview-showcase" aria-labelledby="showcase-title">
     <div class="container showcase-heading head">
       <div><p class="eyebrow">Dulces Victoria</p><h2 id="showcase-title">Nos créations</h2></div>
       <a class="btn outline small" href="#creations">Voir toutes nos créations →</a>
     </div>
+    <div class="container">${creationFilters('creations-strip')}</div>
     <div class="showcase-window" id="creations-strip" tabindex="0" aria-label="Photos des créations">
-      <div class="preview-showcase-track"><div>${tiles}</div><div aria-hidden="true">${tiles}</div></div>
+      <div class="preview-showcase-track"><div>${tiles}</div></div>
     </div>
-    <button class="btn outline small preview-pause" aria-controls="creations-strip" type="button" hidden>Mettre le défilement en pause</button>
+    <div class="container showcase-controls" data-cms-exclude>
+      <button class="btn outline small" type="button" data-gallery-step="-1" aria-controls="creations-strip" aria-label="Créations précédentes">←</button>
+      <button class="btn outline small preview-pause" aria-controls="creations-strip" type="button" hidden>Mettre le défilement en pause</button>
+      <button class="btn outline small" type="button" data-gallery-step="1" aria-controls="creations-strip" aria-label="Créations suivantes">→</button>
+    </div>
   </section>`;
 }
+const courseGoals = {
+  chantilly:['Préparer des génoises de différentes textures','Réaliser une chantilly classique, au chocolat ou ferme','Monter un gâteau d’anniversaire à la chantilly'],
+  'creme-au-beurre':['Préparer les génoises pour un gâteau à étages','Travailler la crème au beurre américaine et celle à la meringue suisse','Choisir une crème au beurre plus ferme pour la finition'],
+  'gateaux-en-pot':['Préparer un gâteau red velvet et des desserts en pot','Varier les pots au chocolat, aux trois laits ou au café','Préparer des biscuits au beurre et des cookies']
+};
+const courseChoices=['Gâteau à la chantilly','Gâteau à la crème au beurre','Desserts en pot et biscuits'];
+function learningPath() {
+  return `<div class="learning-path" data-cms-exclude>
+    <h3>Comment suivre une formation ?</h3>
+    <ol><li>Regardez l’introduction gratuite</li><li>Demandez l’accès au module</li><li>Suivez les leçons après validation</li></ol>
+    <a class="text-link" href="#faq">Questions sur les formations →</a>
+  </div>`;
+}
+function discoveryGuide(course) {
+  const guide=[`DULCES VICTORIA — ${course.title}`,'','Objectifs',...courseGoals[course.id].map(goal=>'- '+goal),'','Avant de vous lancer','- Regardez l’introduction gratuite.','- Consultez les leçons et notez les ingrédients et le matériel indiqués par la formatrice.','- Préparez votre plan de travail et prévoyez un créneau pour pratiquer.','',`https://dulesvictoria.tech/#formation/${course.id}`].join('\n');
+  return `<a class="text-link" download="fiche-decouverte-${course.id}.txt" href="data:text/plain;charset=utf-8,${encodeURIComponent(guide)}">Télécharger la fiche découverte</a>`;
+}
 function home(){
-  const reviews=courses.flatMap(course=>readStudentReviews(courseReviewData(course).reviews).slice(0,2));
+  const reviews=courses.flatMap(course=>readStudentReviews(courseReviewData(course).reviews).slice(0,2).map(review=>({...review,course})));
   return `<section class="cover-hero" aria-labelledby="cover-title">
     <picture class="cover-image">
       <source media="(max-width: 700px)" srcset="/cover-mobile.webp">
@@ -254,13 +307,18 @@ function coursePage(c) {
   <section class="container section course-intro">
     <div><p class="eyebrow">Module ${c.number} · Débutant</p><h1>${c.title}</h1><p>${c.short}</p>
       <ul class="course-facts"><li>${lessons.length} leçons vidéo</li><li>${courseDuration(c)}</li><li>En français</li></ul>
-      <div class="actions">${request}</div>
+      <div class="actions">${request}<button class="btn outline" type="button" data-view-program>Voir le programme ↓</button></div>
     </div>
     <img src="${studentPhoto(c)}" alt="Création Dulces Victoria" width="1100" height="800" fetchpriority="high">
   </section>
-  <section class="container section course-detail" aria-label="Programme de la formation">
+  <section class="container section course-detail" id="course-program" aria-label="Programme de la formation">
     <div>
-      <h2>Le programme</h2>
+      <div class="course-outcomes" data-cms-exclude>
+        <h2>Ce que vous saurez faire</h2>
+        <ul>${courseGoals[c.id].map(goal=>`<li>${goal}</li>`).join('')}</ul>
+        ${discoveryGuide(c)}
+      </div>
+      <h2 tabindex="-1" id="course-program-title">Le programme</h2>
       ${c.groups.map(([group, items], index) => `<details class="lesson-group" ${index===0?'open':''}><summary>${group}</summary><ul>${items.map(item=>`<li>${item}</li>`).join('')}</ul></details>`).join('')}
       <h2 class="video-list-title">Les vidéos du module</h2>
       <ol class="course-video-list">${lessons.map(([, name, seconds])=>`<li><span>${escape(name)}</span><span>${formatDuration(seconds)}</span></li>`).join('')}</ol>
@@ -268,9 +326,16 @@ function coursePage(c) {
     <aside class="panel course-enroll">
       <h2>Rejoindre la formation</h2>${price}<p>Créez votre compte, envoyez votre demande et revenez dans votre espace étudiant après validation par l’école.</p>
       ${request}<p class="meta course-terms">L’école traite les demandes manuellement. Aucun paiement en ligne.</p>
+      <div class="course-questions" data-cms-exclude>
+        <details><summary>Faut-il déjà savoir pâtisser ?</summary><p>Ce module est conçu pour les débutants.</p></details>
+        <details><summary>Quand pourrai-je regarder les leçons ?</summary><p>L’introduction est accessible dès maintenant. Les leçons s’ouvrent dans votre espace étudiant après validation de votre demande.</p></details>
+      </div>
     </aside>
   </section>
   ${courseTestimonials(c)}
+  <div class="mobile-course-access" data-cms-exclude hidden>
+    <span><strong>19 990 FCFA</strong><del>50 000 FCFA</del></span>${request}
+  </div>
   <section class="container section course-related">
     <div class="head"><h2>Découvrez aussi</h2><a class="text-link" href="#formations">Tous les modules →</a></div>
     <div class="cards">${courses.filter(other=>other.id!==c.id).map(card).join('')}</div>
@@ -860,24 +925,86 @@ document.addEventListener('keydown',event => {
 });
 
 let showcaseObserver;
+let showcaseTimer;
+let accessObserver;
+
 function setupCreationShowcase() {
-  const section = main.querySelector('.preview-showcase');
-  if (!section || !('IntersectionObserver' in window)) return;
-  const button = section.querySelector('.preview-pause');
-  const track = section.querySelector('.preview-showcase-track');
-  const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  showcaseObserver = new IntersectionObserver(([entry]) => {
-    section.classList.toggle('preview-playing', entry.isIntersecting);
+  const windowEl = main.querySelector('.showcase-window');
+  if (!windowEl) return;
+  const section=windowEl.closest('.preview-showcase');
+  const pause=section.querySelector('.preview-pause');
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  let visible=false;
+  let paused=false;
+  let lastAction=0;
+  function step(direction) {
+    const max=windowEl.scrollWidth-windowEl.clientWidth;
+    const number=windowEl.scrollLeft;
+    const target=direction>0 && number>=max-3 ? 0 : direction<0 && number<=3 ? max : number+direction*windowEl.clientWidth*.75;
+    windowEl.scrollTo({left:target,behavior:motion.matches?'instant':'smooth'});
+  }
+  section.querySelectorAll('[data-gallery-step]').forEach(button=>button.addEventListener('click',()=>{
+    lastAction=Date.now();
+    step(Number(button.dataset.galleryStep));
+  }));
+  windowEl.addEventListener('pointerdown',()=>{lastAction=Date.now();});
+  windowEl.addEventListener('wheel',()=>{lastAction=Date.now();},{passive:true});
+  if (!('IntersectionObserver' in window)) return;
+  pause.hidden=motion.matches;
+  pause.addEventListener('click',()=>{
+    paused=!paused;
+    pause.textContent=paused?'Reprendre le défilement':'Mettre le défilement en pause';
   });
-  showcaseObserver.observe(track.parentElement);
-  button.addEventListener('click', () => {
-    const paused = section.classList.toggle('preview-paused');
-    button.textContent = paused ? 'Reprendre le défilement' : 'Mettre le défilement en pause';
-  });
-  button.hidden = motion.matches;
+  showcaseObserver=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;},{threshold:.25});
+  showcaseObserver.observe(windowEl);
+  showcaseTimer=setInterval(()=>{
+    if (visible && !paused && !document.hidden && !modal.open && !motion.matches &&
+        !windowEl.matches(':hover,:focus-within') && Date.now()-lastAction>7000 &&
+        section.querySelector('[data-creation-filter="all"]').getAttribute('aria-pressed')==='true') step(1);
+  },4600);
 }
+
+function setupMobileCourseAccess() {
+  const bar=main.querySelector('.mobile-course-access');
+  const preview=main.querySelector('.course-preview');
+  const checkout=main.querySelector('.course-enroll');
+  if (!bar || !preview || !checkout || !('IntersectionObserver' in window)) return;
+  accessObserver=new IntersectionObserver(()=>{
+    const afterPreview=preview.getBoundingClientRect().bottom<=0;
+    const checkoutBounds=checkout.getBoundingClientRect();
+    bar.hidden=!afterPreview || (checkoutBounds.bottom>0 && checkoutBounds.top<innerHeight);
+  });
+  accessObserver.observe(preview);
+  accessObserver.observe(checkout);
+}
+
+main.addEventListener('click',event=>{
+  const filterButton=event.target.closest('[data-creation-filter]');
+  if (filterButton) {
+    const target=document.getElementById(filterButton.getAttribute('aria-controls'));
+    const ids=creationCategories.find(([key])=>key===filterButton.dataset.creationFilter)?.[2];
+    filterButton.parentElement.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed', String(button===filterButton)));
+    target.querySelectorAll('[data-creation-item]').forEach(item=>{item.hidden=Boolean(ids && !ids.includes(item.dataset.creationItem));});
+    target.scrollLeft=0;
+    return;
+  }
+  const galleryButton=event.target.closest('[data-creation-preview]');
+  if (galleryButton && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    showCreation(galleryButton.dataset.creationPreview);
+    return;
+  }
+  if (event.target.closest('[data-view-program]')) {
+    const heading=document.getElementById('course-program-title');
+    heading.focus({preventScroll:true});
+    heading.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  }
+});
+
 function render() {
+  clearInterval(showcaseTimer);
   showcaseObserver?.disconnect();
+  accessObserver?.disconnect();
   revealObserver?.disconnect();
   const page = location.hash || '#accueil';
   trainingMenu.classList.toggle('training-current', page === '#formations' || page.startsWith('#formation/'));
@@ -911,6 +1038,7 @@ function render() {
   animateHomeFacts();
   observeReveals();
   setupCreationShowcase();
+  setupMobileCourseAccess();
 }
 new MutationObserver(()=>{
   if (location.hash!=='#admin' || !currentUser || !admin) return;

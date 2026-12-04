@@ -36,7 +36,7 @@ export function readStudentReviews(data) {
     const quote = text(entry.quote,600).trim();
     if (!name || !quote || !validatedCourseRating({average:entry.score,count:1}) || entry.consent!==true) return [];
     return [{name,quote,score:entry.score,country:own(reviewCountries,entry.country)?entry.country:'',
-      photo:safeEditorialURL(entry.photo,true)}];
+      photo:safeEditorialURL(entry.photo,true), creationPhoto:safeEditorialURL(entry.creationPhoto,true)}];
   });
 }
 
@@ -466,13 +466,14 @@ export async function mountSiteEditor(target, opts) {
         consent.checked=review.consent===true;
         consent.onchange=()=>update(index,{consent:consent.checked});
         const consentLabel=document.createElement('label');
-        consentLabel.append(consent,' Accord de publication du texte et, le cas échéant, de la photo');
+        consentLabel.append(consent,' Accord de publication du texte et des photos ajoutées');
         const remove=document.createElement('button');
         remove.type='button';
         remove.textContent='Retirer ce témoignage';
         remove.onclick=()=>{record({reviews:selected().reviews.filter((_,i)=>i!==index)});draw();fields.querySelector('[data-student-reviews]').open=true;};
         fieldset.append(countryLabel,scoreLabel,
-          imageControl('Photo facultative',text(review.photo,125000),value=>update(index,{photo:value})),consentLabel,remove);
+          imageControl('Photo facultative',text(review.photo,125000),value=>update(index,{photo:value})),
+          imageControl('Photo de la réalisation (facultative)',text(review.creationPhoto,125000),value=>update(index,{creationPhoto:value})),consentLabel,remove);
         written.append(fieldset);
       });
       const add=document.createElement('button');
