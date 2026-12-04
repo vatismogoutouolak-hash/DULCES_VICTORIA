@@ -1,4 +1,6 @@
 import {getServices,verifyPlayback,authorizePlayback,safeAsset,rewriteManifest,validPlaybackSession} from '../server/video-access.js';
+import { getKeylessPlayback, getKeylessStorage, keylessPlaybackEnabled } from '../server/keyless-playback.js';
+
 const TYPES={m3u8:'application/vnd.apple.mpegurl',ts:'video/mp2t',m4s:'video/iso.segment',mp4:'video/mp4',aac:'audio/aac',key:'application/octet-stream',vtt:'text/vtt'};
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','private, no-store');
@@ -11,10 +13,21 @@ export default async function handler(req,res) {
   if(!validPlaybackSession(req,payload))return res.status(403).json({error:'Relancez la vidéo depuis votre espace personnel.'});
   if(!safeAsset(asset)) return res.status(400).json({error:'Segment invalide.'});
   try {
-    const s=await getServices();
-    try {await authorizePlayback(s,payload);} catch {return res.status(403).json({error:'Accès vidéo suspendu.'});}
+    let storage;
+    try {
+      if (keylessPlaybackEnabled()) {
+        await getKeylessPlayback().authorize(payload);
+        storage = getKeylessStorage();
+      } else {
+        const services = await getServices();
+        await authorizePlayback(services, payload);
+        storage = services.storage;
+      }
+    } catch {
+      return res.status(403).json({error:'Accès vidéo suspendu.'});
+    }
     const folder=payload.path.slice(0,payload.path.lastIndexOf('/')+1);
-    const file=s.storage.bucket().file(folder+asset);
+    const file=storage.bucket().file(folder+asset);
     const [metadata]=await file.getMetadata();
     const size=Number(metadata.size),extension=asset.split('.').pop().toLowerCase();
     if(!Number.isSafeInteger(size) || size<1) return res.status(404).end();

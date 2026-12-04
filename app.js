@@ -1,36 +1,1110 @@
 import * as backend from './backend.js';
-const $=(s,r=document)=>r.querySelector(s);const main=$('#main'),modal=$('#modal'),content=$('#modal-content');let currentUser=null,admin=false,ready=false,authMode='login',lastFocus=null,filter='all',search='';
+import {applyEditorialPage, applyGlobalContent, mountSiteEditor, readEditorialPage, readStudentReviews, reviewCountries, validatedCourseRating, updateCountdown} from './site-editor.js';
+const $=(s,r=document)=>r.querySelector(s);const main=$('#main'),modal=$('#modal'),content=$('#modal-content');let currentUser=null,admin=false,adminCheckFailed=false,authLoading=true,ready=false,lastFocus=null,filter='all',search='';
+const studentRoute = () => location.hash === '#inscription' || /^#espace(?:\/|$)/.test(location.hash);
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const genoises=['Génoise classique','Génoise au chocolat','Génoise à l’eau','Génoise au beurre'];
-export const courses=[{id:'chantilly',number:'01',category:'cakes',title:'Le gâteau d’anniversaire à la chantilly',short:'Des bases simples pour vos premiers gâteaux et des finitions qui font la différence.',image:'photo-1578985545062-69928b1d9587',alt:'Gâteau d’anniversaire décoré à la crème',groups:[['4 types de génoise',genoises],['3 types de chantilly',['Chantilly classique','Chantilly au chocolat','Chantilly stable, résistante à la chaleur']],['Décoration',['Décorer un gâteau en chantilly avec de la pâte à sucre']]],count:8},{id:'creme-au-beurre',number:'02',category:'cakes',title:'Le gâteau d’anniversaire à la crème au beurre',short:'Apprenez à réaliser vos génoises et à travailler trois crèmes au beurre pour des créations soignées.',image:'photo-1535141192574-5d4897c12636',alt:'Gâteau à étages décoré avec soin',groups:[['4 types de génoise',genoises],['3 types de crème au beurre',['Crème au beurre américaine','Crème au beurre à la meringue suisse','Crème au beurre au chocolat blanc, résistante à la chaleur, pour faciliter le transport']]],count:7},{id:'gateaux-en-pot',number:'03',category:'commerce',title:'Gâteaux en pot & biscuits',short:'Des recettes accessibles pour préparer une offre gourmande et démarrer votre activité avec un petit budget.',image:'photo-1499636136210-6f4ee915583e',alt:'Cookies aux pépites de chocolat',groups:[['Les gâteaux',['Génoise classique','Génoise au chocolat','Gâteau red velvet']],['Les crèmes',['Chantilly classique','Chantilly au chocolat','Chantilly en poudre','Crème au fromage pour le red velvet']],['Montage & biscuits',['Sirop et montage des cups','Biscuits au beurre','Cookies aux pépites de chocolat','Madeleines']]],count:11}];
+export const courses=[{id:'chantilly',number:'01',category:'cakes',title:'Gâteau fait en chantilly avec décoration de pâte à sucre',short:'Des bases simples pour vos premiers gâteaux et des finitions qui font la différence.',image:'photo-1578985545062-69928b1d9587',alt:'Gâteau d’anniversaire décoré à la crème',groups:[['4 types de génoise',genoises],['3 types de chantilly',['Chantilly classique','Chantilly au chocolat','Chantilly stable, résistante à la chaleur']],['Décoration',['Décorer un gâteau en chantilly avec de la pâte à sucre']]],count:8},{id:'creme-au-beurre',number:'02',category:'cakes',title:'Le gâteau d’anniversaire à la crème au beurre',short:'Apprenez à réaliser vos génoises et à travailler trois crèmes au beurre pour des créations soignées.',image:'photo-1535141192574-5d4897c12636',alt:'Gâteau à étages décoré avec soin',groups:[['4 types de génoise',genoises],['3 types de crème au beurre',['Crème au beurre américaine','Crème au beurre à la meringue suisse','Crème au beurre au chocolat blanc, résistante à la chaleur, pour faciliter le transport']]],count:7},{id:'gateaux-en-pot',number:'03',category:'commerce',title:'Gâteaux en pot & biscuits',short:'Des recettes accessibles pour préparer une offre gourmande et démarrer votre activité avec un petit budget.',image:'photo-1499636136210-6f4ee915583e',alt:'Cookies aux pépites de chocolat',groups:[['Les gâteaux',['Génoise classique','Génoise au chocolat','Gâteau red velvet']],['Les crèmes',['Chantilly classique','Chantilly au chocolat','Chantilly en poudre','Crème au fromage pour le red velvet']],['Montage & biscuits',['Sirop et montage des cups','Biscuits au beurre','Cookies aux pépites de chocolat','Madeleines']]],count:11}];
+// Durations measured from complete HLS playlists on the private video volume.
+const lessonCatalog = {
+  chantilly: [
+    ['introduction','Introduction',60], ['genoise-classique','Génoise classique',912],
+    ['genoise-au-chocolat','Génoise au chocolat',668], ['genoise-a-l-eau','Génoise à l’eau',478],
+    ['genoise-au-beurre','Génoise au beurre',499], ['chantilly-classique','Chantilly classique',1683],
+    ['chantilly-au-chocolat','Chantilly au chocolat',1226], ['chatilly-ferme','Chantilly ferme',1100]
+  ],
+  'creme-au-beurre': [
+    ['introduction','Introduction',60], ['genoise-classique','Génoise classique',912],
+    ['genoise-au-chocolat','Génoise au chocolat',668], ['genoise-a-l-eau','Génoise à l’eau',478],
+    ['genoise-au-beurre','Génoise au beurre',499], ['creme-au-beurre-americaine','Crème au beurre américaine',919],
+    ['creme-au-beurre-meringue-suisse','Crème au beurre à la meringue suisse',1416],
+    ['creme-au-beurre-resistante-beton','Crème au beurre résistante à la chaleur',1076]
+  ],
+  'gateaux-en-pot': [
+    ['module-3-introduction','Introduction',121], ['module-3-gateau-red-velvet','Gâteau red velvet',1238],
+    ['module-3-cup-au-chocolat','Cup au chocolat',1238], ['module-3-cup-aux-3-laits','Cup aux trois laits',1458],
+    ['module-3-cup-cafe','Cup au café',884], ['module-3-conclusion-cup','Conclusion',289],
+    ['bonus-biscuits-au-beurre','Biscuits au beurre',905], ['bonus-cookies-aux-pepites-de-chocolat','Cookies aux pépites de chocolat',660]
+  ]
+};
+function formatDuration(seconds) {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  return [hours && `${hours} h`, minutes && `${minutes} min`, seconds % 60 && `${seconds % 60} s`].filter(Boolean).join(' ');
+}
+function courseDuration(c) {
+  return formatDuration(lessonCatalog[c.id].reduce((total, lesson) => total + lesson[2], 0));
+}
+function initialCatalog() {
+  return courses.map(c => ({
+    id:c.id,
+    course:{ title:c.title, description:c.short, category:c.category, level:'Débutant',
+      duration:courseDuration(c), price:19990, image:new URL(studentPhoto(c),location.origin).href, status:'published' },
+    lessons:lessonCatalog[c.id].map(([videoAssetId, title, seconds], order) => ({
+      title, videoAssetId, order:order+1, module:c.title, duration:formatDuration(seconds)
+    }))
+  }));
+}
 const photo=(id,w=1000)=>`https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=80`;
 function toast(t){$('#toast').textContent=t;$('#toast').style.display='block';setTimeout(()=>$('#toast').style.display='none',6000)}
 function openModal(html){lastFocus=document.activeElement;content.innerHTML=html;modal.showModal();setTimeout(()=>content.querySelector('input,button,a')?.focus(),0)}
 modal.querySelector('.close').onclick=()=>modal.close();modal.addEventListener('close',()=>lastFocus?.focus());modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}});
 const unavailable='<div class="notice">Les inscriptions en ligne seront ouvertes après activation de la plateforme. Vous pouvez déjà consulter tous les programmes.</div>';
-function card(c){return `<article class="card"><a class="card-image" href="#formation/${c.id}" aria-label="Découvrir ${escape(c.title)}"><img src="${photo(c.image,800)}" alt="${c.alt}" loading="lazy" width="800" height="560"><span class="tag">MODULE ${c.number} · DÉBUTANT</span></a><div class="card-body"><span class="eyebrow">${c.count} thèmes au programme</span><h3><a href="#formation/${c.id}">${c.title}</a></h3><p>${c.short}</p><div class="card-bottom"><small>Tarif à confirmer</small><a class="text-link" href="#formation/${c.id}">Voir le programme ↗</a></div></div></article>`}
-function catalog(home=false){return `<section class="section container"><div class="head"><div><p class="eyebrow">${home?'LE GOÛT D’APPRENDRE':'NOS FORMATIONS'}</p><h2>Un savoir-faire à apprendre.<br><em>Une passion à faire grandir.</em></h2></div><p>Trois modules pour apprendre les bases, gagner en assurance et donner vie à vos projets gourmands. Commencez là où votre envie vous mène.</p></div>${home?'':`<div class="catalog-tools"><div class="filters" role="group" aria-label="Catégories"><button class="filter active" data-filter="all" aria-pressed="true">Toutes les formations</button><button class="filter" data-filter="cakes" aria-pressed="false">Gâteaux d’anniversaire</button><button class="filter" data-filter="commerce" aria-pressed="false">Pots & biscuits</button></div><input class="search" type="search" aria-label="Rechercher une formation" placeholder="Rechercher une formation…"></div>`}<div class="cards" id="catalog">${courses.map(card).join('')}</div><p class="meta" style="margin-top:20px">Programme validé · Durées, tarifs et disponibilité des vidéos à confirmer. Photographies d’illustration.</p></section>`}
-function home(){return `<section class="hero container"><div class="hero-grid"><div><p class="eyebrow">APPRENDRE · CRÉER · ENTREPRENDRE</p><h1>Le plaisir de créer.<br><em>La fierté de réussir.</em></h1><p class="hero-intro">Votre premier gâteau d’anniversaire. Vos premières créations à partager. Avec DULCES VICTORIA, découvrez des méthodes accessibles pour apprendre la pâtisserie, un geste après l’autre.</p><div class="actions"><a class="btn" href="#formations">Explorer les formations →</a><button class="btn outline" data-auth="signup">Créer mon espace ↗</button></div><div class="hero-note"><span>✧</span><div>Des bases pensées pour les débutants.<br>Un espace pour suivre votre progression.</div></div></div><div class="hero-image"><img src="${photo(courses[0].image,1200)}" width="1000" height="1200" fetchpriority="high" alt="Gâteau gourmand décoré à la crème"><div class="stamp">FAIT AVEC<br>PASSION<br>✦</div><div class="caption"><span>✧</span>De l’envie au savoir-faire.</div></div></div></section><div class="benefits"><div class="container benefit-grid">${[['01','Pour les débutants','Des bases accessibles'],['02','Trois modules','Un programme concret'],['03','À votre rythme','Une progression personnelle'],['04','Pour vos projets','Créer, partager, entreprendre']].map(x=>`<div class="benefit"><b>${x[0]}</b><div><strong>${x[1]}</strong><small>${x[2]}</small></div></div>`).join('')}</div></div>${catalog(true)}${method()}<section class="section container split"><div><p class="eyebrow">UNE ÉCOLE, VOTRE RYTHME</p><h2>Le premier geste ?<br><em>Oser commencer.</em></h2><p>Pas besoin de tout maîtriser pour vous lancer. Choisissez votre module, découvrez son programme et préparez votre apprentissage.</p><a href="#faq" class="text-link">Toutes vos questions →</a></div><div class="steps">${[['01','Choisissez votre formation','Comparez les trois programmes selon votre objectif.'],['02','Demandez votre inscription','Créez votre compte et envoyez une demande pour le module choisi.'],['03','Retrouvez votre espace','Après validation de votre accès, consultez les leçons publiées et suivez votre progression.']].map(x=>`<div class="step"><b>${x[0]}</b><div><strong>${x[1]}</strong><p>${x[2]}</p></div></div>`).join('')}</div></section>${cta()}`}
+const price = '<div class="course-price"><strong>19 990 FCFA</strong><del>50 000 FCFA</del><span class="tag">−60 %</span></div>';
+const ratingNumber = new Intl.NumberFormat('fr-FR', {maximumFractionDigits:2});
+function courseReviewData(course) {
+  return readEditorialPage(publishedSiteContent, `formation/${course.id}`);
+}
+function reviewLink(course) {
+  const message=encodeURIComponent(`Bonjour Dulces Victoria, je souhaite partager mon avis sur la formation « ${course.title} ».`);
+  return `https://wa.me/240555250967?text=${message}`;
+}
+function courseStars(average) {
+  const starPath = 'M12 2.8l2.84 5.75 6.34.92-4.59 4.48 1.09 6.32L12 17.29l-5.68 2.98 1.09-6.32-4.59-4.48 6.34-.92L12 2.8z';
+  const icon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${starPath}"/></svg>`;
+  const stars = Array.from({length:5}, (_, index) => {
+    const fill = Math.max(0, Math.min(1, average - index)) * 100;
+    return `<span class="course-star">${icon}<span class="course-star-fill" style="--star-fill:${fill}%">${icon}</span></span>`;
+  }).join('');
+  return `<span class="course-stars" aria-hidden="true">${stars}</span>`;
+}
+function courseRating(course,reviews) {
+  const {rating: input}=courseReviewData(course);
+  const rating=reviews.length
+    ? {average:reviews.reduce((sum,entry)=>sum+entry.score,0)/reviews.length,count:reviews.length}
+    : validatedCourseRating(input);
+  const label=rating ? `<strong aria-label="${ratingNumber.format(rating.average)} sur 5">${ratingNumber.format(rating.average)}/5</strong>
+    <span>${ratingNumber.format(rating.count)} avis</span>`
+    : `<a class="text-link" href="${reviewLink(course)}" target="_blank" rel="noopener noreferrer">Donner mon avis</a>`;
+  return `<div class="course-rating" data-cms-exclude>${courseStars(rating?.average ?? 0)}${label}</div>`;
+}
+function studentReview(review,compact=false) {
+  const location=reviewCountries[review.country];
+  const flag=review.country ? [...review.country].map(letter=>String.fromCodePoint(letter.charCodeAt(0)+127397)).join('') : '';
+  const avatar=review.photo
+    ? `<img src="${escape(review.photo)}" alt="" width="36" height="36" loading="lazy">`
+    : `<span class="review-avatar" aria-hidden="true">${escape([...review.name][0].toLocaleUpperCase('fr'))}</span>`;
+  const quote=compact && review.quote.length>160 ? review.quote.slice(0,159).trimEnd()+'…' : review.quote;
+  return `<figure class="student-review">
+    ${!compact && review.creationPhoto ? `<img class="review-creation" src="${escape(review.creationPhoto)}" alt="Réalisation de ${escape(review.name)}" loading="lazy" decoding="async" width="400" height="280">` : ''}
+    <figcaption>${avatar}<span><strong>${escape(review.name)}</strong>
+      ${location ? `<small><span aria-hidden="true">${flag}</span> ${location}</small>` : ''}${review.course ? `<small>Module ${Number(review.course.number)} · ${escape(review.course.title)}</small>` : ''}</span></figcaption>
+    <blockquote>${escape(quote)}</blockquote>
+    ${compact ? '' : `<div class="course-rating">${courseStars(review.score)} <span>${ratingNumber.format(review.score)}/5</span></div>`}
+  </figure>`;
+}
+function courseTestimonials(course) {
+  const reviews=readStudentReviews(courseReviewData(course).reviews);
+  return `<section class="container section course-testimonials" data-cms-exclude aria-label="Avis des élèves">
+    <div class="head"><h2>Avis des élèves</h2><a class="btn outline small" href="${reviewLink(course)}" target="_blank" rel="noopener noreferrer">Partager mon expérience</a></div>
+    ${reviews.length ? `<div class="student-reviews-grid">${reviews.map(review=>studentReview(review)).join('')}</div>` : ''}
+  </section>`;
+}
+function card(c) {
+  const reviews=readStudentReviews(courseReviewData(c).reviews);
+  return `<article class="card course-card">
+    <a class="card-image" href="#formation/${c.id}" aria-label="Découvrir ${escape(c.title)}">
+      <img src="${studentPhoto(c)}" alt="Création Dulces Victoria" loading="lazy" decoding="async" width="800" height="560">
+    </a>
+    <div class="card-body">
+      <div class="course-card-labels"><span class="course-module">Module ${Number(c.number)}</span><span>Débutant</span></div>
+      <h3><a href="#formation/${c.id}">${c.title}</a></h3>
+      ${courseRating(c,reviews)}
+      ${reviews.length ? studentReview(reviews[0],true) : ''}
+      <div class="card-bottom">${price}
+        <a class="btn small course-card-link" href="#formation/${c.id}">Voir la formation <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </article>`;
+}
+function catalog(home=false){return `<section class="section container"><div class="head"><div><p class="eyebrow">FORMATIONS VIDÉO</p><h2>Apprendre la pâtisserie</h2></div><p>Trois modules vidéo pour débuter en pâtisserie. Découvrez le programme de chaque formation.</p></div>${home?'':`<div class="catalog-tools"><div class="filters" role="group" aria-label="Catégories"><button class="filter active" data-filter="all" aria-pressed="true">Toutes les formations</button><button class="filter" data-filter="cakes" aria-pressed="false">Gâteaux d’anniversaire</button><button class="filter" data-filter="commerce" aria-pressed="false">Pots & biscuits</button></div><input class="search" type="search" aria-label="Rechercher une formation" placeholder="Rechercher une formation…"></div>`} ${home ? `<div class="course-chooser" data-cms-exclude><h3>Que voulez-vous apprendre à réaliser ?</h3><div>${courses.map((c,i)=>`<a class="btn outline small" href="#formation/${c.id}">${courseChoices[i]}</a>`).join('')}</div></div>` : ''}
+<div class="cards" id="catalog">${courses.map(card).join('')}</div>${home?learningPath():''}<p class="meta" style="margin-top:20px">Programme validé · Photos d’illustration. Accès aux vidéos après validation.</p></section>`}
+const creations = [
+  ["bouquet-rose", "Bouquet rose et ivoire", "Un gâteau d’anniversaire ivoire coiffé de sphères roses et d’un bouquet de fleurs.", 750, 1000],
+  ["licorne-doree", "Licorne dorée", "Une corne dorée et des rosettes roses et ivoire pour un anniversaire sur le thème de la licorne.", 1003, 1080],
+  ["desserts-en-pot", "Assortiment de desserts en pot", "Des desserts individuels aux couches contrastées, présentés en pots transparents.", 940, 948],
+  ["pots-chocolat", "Desserts en pot au chocolat", "Des portions individuelles aux nuances chocolat, avec un décor de crème et de miettes.", 899, 1080],
+  ["atelier-piece-florale", "Pièce florale en atelier", "Une réalisation Dulces Victoria en atelier, avec des fleurs en relief et un anneau doré.", 808, 1080],
+  ["piece-florale", "Pièce montée à anneau doré", "Des étages blancs ornés de fleurs en relief, séparés par un anneau doré.", 648, 1080],
+  ["noeud-ivoire", "Anniversaire perlé", "Un gâteau aux tons nude et ivoire, ponctué de perles et habillé d’un grand nœud.", 988, 917],
+  ["ruban-rouge", "Rouge et ruban ivoire", "Un gâteau rouge avec un nœud ivoire, des perles et une inscription dorée.", 742, 1080],
+  ["rose-et-bleu", "Baby shower rose et bleu", "Un gâteau de baby shower avec des roses bicolores et un décor sculpté.", 968, 1080],
+  ["petites-voitures", "Petites voitures et nuages", "Un gâteau bleu ciel avec des voitures, des nuages et un chiffre personnalisable.", 750, 1000],
+  ['0031', 'Mariage ivoire et or', 'Un gâteau à étages ivoire avec initiales dorées, décor floral et figurine de mariés.', 570, 960],
+  ['0041', 'Couronne et roses', 'Une couronne dorée, des roses poudrées et un médaillon encadrent le nombre de votre anniversaire.', 658, 930],
+  ['0030', 'Guitare électrique', 'Une guitare rouge et blanche sculptée en gâteau, avec manche, cordes et détails noirs.', 960, 567],
+  ['0027', 'Anniversaire ivoire et perles', 'Deux étages ivoire avec perles, lettrage doré et voilage décoratif pour un anniversaire.', 590, 960],
+  ['0028', 'Anniversaire fleuri', 'Un grand chiffre décoré d’orchidées roses et un cadeau doré sur une base aux nuances mauves.', 709, 960],
+  ['0036', 'Anniversaire pop', 'Un gâteau rose et rectangulaire, orné d’étoiles et de visuels pour une fête sur le thème de la K-pop.', 960, 770],
+  ['0039', 'Couronne bleu et or', 'Une pièce ronde bleu ciel, parée de rangées de perles et surmontée d’une couronne dorée.', 960, 808],
+  ['0040', 'Stade de football', 'Une maquette de stade en gâteau avec tribunes bleues et détails de façade, pensée pour les passionnés de football.', 960, 689],
+  ['0043', 'Burger en trompe-l’œil', 'Un gâteau sculpté en burger géant avec pain au sésame, garnitures colorées et superposition réaliste.', 886, 955],
+  ['0044', 'Bouquet brun et or', 'Un bouquet de roses dans les tons chocolat, avec drapé, petites touches dorées et ruban à la base.', 704, 960],
+  ['0045', 'Pièce commémorative', 'Un grand gâteau rectangulaire avec bordure blanche, tricolore et chiffres commémoratifs.', 960, 704],
+  ['0048', 'Anniversaire féerique', 'Un gâteau à étages aux couleurs pastel, avec un personnage et un chiffre personnalisable.', 652, 960],
+];
+
+const creationCategories = [
+  ['all','Toutes'],
+  ['anniversaire','Anniversaires',['bouquet-rose','licorne-doree','noeud-ivoire','ruban-rouge','petites-voitures','0041','0030','0027','0028','0036','0039','0040','0043','0044','0048']],
+  ['mariage','Mariages et cérémonies',['piece-florale','atelier-piece-florale','0031','rose-et-bleu','0045']],
+  ['desserts','Desserts en pot',['desserts-en-pot','pots-chocolat']]
+];
+
+function creationFilters(id) {
+  return `<div class="creation-filters" role="group" aria-label="Filtrer les créations" data-cms-exclude>
+    ${creationCategories.map(([key,label])=>`<button class="filter" type="button" data-creation-filter="${key}" aria-controls="${id}" aria-pressed="${key==='all'}">${label}</button>`).join('')}
+  </div>`;
+}
+
+function showCreation(id) {
+  const item=creations.find(creation=>creation[0]===id);
+  if (!item) return;
+  const [,name,description,width,height]=item;
+  const image=`/creations/gateau-${id}.webp`;
+  const course=courses.find(entry=>studentPhoto(entry)===image);
+  openModal(`<div class="creation-detail"><h2 id="modal-title">${escape(name)}</h2>
+    <img src="${image}" alt="${escape(name)}" width="${width}" height="${height}">
+    <p>${escape(description)}</p>
+    ${course ? `<a class="btn small" href="#formation/${course.id}">Voir le module ${Number(course.number)} →</a>` : ''}
+  </div>`);
+}
+
+function pastryGallery(headingTag = 'h2'){
+  const full = headingTag === 'h1';
+  const featured = full ? creations : creations.slice(0, 3);
+  const cards = featured.map(([id, name, description, width, height]) => {
+    const image = `/creations/gateau-${id}.webp`;
+    const message = encodeURIComponent(`Bonjour Dulces Victoria, je souhaite un devis pour une réalisation inspirée de votre création « ${name} ». Pouvez-vous me renseigner ?`);
+    return `
+      <article class="card creation-card" data-creation-item="${id}">
+        <a class="creation-photo" data-creation-preview="${id}" href="${image}" target="_blank" rel="noopener noreferrer" aria-label="Agrandir la photo de la création ${escape(name)}">
+          <img src="${image}" alt="${escape(name)}" loading="lazy" decoding="async" width="${width}" height="${height}">
+        </a>
+        <div class="card-body">
+          <h3>${escape(name)}</h3>
+          <p>${escape(description)}</p>
+          <a class="btn outline small" href="https://wa.me/240555250967?text=${message}" target="_blank" rel="noopener noreferrer" aria-label="Demander un devis sur WhatsApp pour ${escape(name)}">Demander un devis sur WhatsApp</a>
+        </div>
+      </article>`;
+  }).join('');
+
+  return `<section class="container section pastry-gallery" aria-labelledby="creations-title">
+    <div class="head">
+      <${headingTag} id="creations-title">Nos créations pâtissières</${headingTag}>
+      <p>Découvrez des gâteaux réalisés par Dulces Victoria en Guinée équatoriale. Choisissez une création et contactez-nous pour l’adapter à votre événement.</p>
+    </div>
+    ${creationFilters('creation-grid')}
+    <div class="cards creation-grid" id="creation-grid">${cards}</div>
+    ${full ? '' : '<a class="btn creation-more" href="#creations">Voir toutes nos créations</a>'}
+  </section>`;
+}
+
+function showcase() {
+  const thumbnails = new Set(['bouquet-rose','licorne-doree','desserts-en-pot','piece-florale','ruban-rouge','rose-et-bleu','petites-voitures','pots-chocolat']);
+  const tiles = creations.map(([id,name]) => `<figure data-creation-item="${id}">
+    <button type="button" data-creation-preview="${id}">
+      <img src="/creations/${thumbnails.has(id)?'apercu':'gateau'}-${id}.webp" alt="" width="210" height="204" loading="lazy" decoding="async">
+      <span>${escape(name)}</span>
+    </button></figure>`).join('');
+  return `<section class="preview-showcase" aria-labelledby="showcase-title">
+    <div class="container showcase-heading head">
+      <div><p class="eyebrow">Dulces Victoria</p><h2 id="showcase-title">Nos créations</h2></div>
+      <a class="btn outline small" href="#creations">Voir toutes nos créations →</a>
+    </div>
+    <div class="container">${creationFilters('creations-strip')}</div>
+    <div class="showcase-window" id="creations-strip" tabindex="0" aria-label="Photos des créations">
+      <div class="preview-showcase-track"><div>${tiles}</div><div class="showcase-repeat" aria-hidden="true" data-cms-exclude>${tiles.replaceAll('<button type="button"','<button type="button" tabindex="-1"')}</div></div>
+    </div>
+    <div class="container showcase-controls" data-cms-exclude>
+      <button class="btn outline small" type="button" data-gallery-step="-1" aria-controls="creations-strip" aria-label="Créations précédentes">←</button>
+      <button class="btn outline small preview-pause" aria-controls="creations-strip" type="button" hidden>Mettre le défilement en pause</button>
+      <button class="btn outline small" type="button" data-gallery-step="1" aria-controls="creations-strip" aria-label="Créations suivantes">→</button>
+    </div>
+  </section>`;
+}
+const courseGoals = {
+  chantilly:['Préparer des génoises de différentes textures','Réaliser une chantilly classique, au chocolat ou ferme','Monter un gâteau d’anniversaire à la chantilly'],
+  'creme-au-beurre':['Préparer les génoises pour un gâteau à étages','Travailler la crème au beurre américaine et celle à la meringue suisse','Choisir une crème au beurre plus ferme pour la finition'],
+  'gateaux-en-pot':['Préparer un gâteau red velvet et des desserts en pot','Varier les pots au chocolat, aux trois laits ou au café','Préparer des biscuits au beurre et des cookies']
+};
+const courseChoices=['Gâteau à la chantilly','Gâteau à la crème au beurre','Desserts en pot et biscuits'];
+function learningPath() {
+  return `<div class="learning-path" data-cms-exclude>
+    <h3>Comment suivre une formation ?</h3>
+    <ol><li>Regardez l’introduction gratuite</li><li>Demandez l’accès au module</li><li>Suivez les leçons après validation</li></ol>
+    <a class="text-link" href="#faq">Questions sur les formations →</a>
+  </div>`;
+}
+function discoveryGuide(course) {
+  const guide=[`DULCES VICTORIA — ${course.title}`,'','Objectifs',...courseGoals[course.id].map(goal=>'- '+goal),'','Avant de vous lancer','- Regardez l’introduction gratuite.','- Consultez les leçons et notez les ingrédients et le matériel indiqués par la formatrice.','- Préparez votre plan de travail et prévoyez un créneau pour pratiquer.','',`https://dulesvictoria.tech/#formation/${course.id}`].join('\n');
+  return `<a class="text-link" download="fiche-decouverte-${course.id}.txt" href="data:text/plain;charset=utf-8,${encodeURIComponent(guide)}">Télécharger la fiche découverte</a>`;
+}
+function home(){
+  const reviews=courses.flatMap(course=>readStudentReviews(courseReviewData(course).reviews).slice(0,2).map(review=>({...review,course})));
+  return `<section class="cover-hero" aria-labelledby="cover-title">
+    <picture class="cover-image">
+      <source media="(max-width: 700px)" srcset="/cover-mobile.webp">
+      <img src="/cover.webp" alt="" width="1600" height="900" fetchpriority="high">
+    </picture>
+    <div class="container cover-content">
+      <p class="eyebrow">Dulces Victoria · Guinée équatoriale</p>
+      <h1 id="cover-title">Apprenez à réaliser<br>vos gâteaux de fête</h1>
+      <p class="hero-intro">Découvrez nos pâtisseries depuis la Guinée équatoriale et apprenez à réaliser vos propres desserts avec nos formations vidéo en français, accessibles où que vous soyez.</p>
+      <div class="actions cover-actions">
+        <a class="btn light" href="#formations">Découvrir les formations</a>
+        <a class="btn cover-secondary" href="#creations">Voir nos créations</a>
+      </div>
+    </div>
+  </section>
+  <section class="home-facts" aria-label="Dulces Victoria en chiffres">
+    <dl class="container">
+      <div><dt>Expérience en pâtisserie</dt><dd>Plus de 15 ans</dd></div>
+      <div><dt>Formations vidéo</dt><dd>${courses.length} modules</dd></div>
+      <div><dt>Vidéos de formation</dt><dd>24 leçons</dd></div>
+    </dl>
+  </section>
+  ${showcase()}
+  <div class="pastry-training preview-featured">${catalog(true)}</div>
+  <section class="home-countdown" aria-labelledby="countdown-title" data-home-countdown hidden>
+    <div class="container home-countdown-grid">
+      <div>
+        <p class="eyebrow">Formations Dulces Victoria</p>
+        <h2 id="countdown-title">Fin de l’offre de lancement</h2>
+        <p>Découvrez les trois modules et envoyez votre demande d’accès. Chaque demande est validée par l’école.</p>
+        <a class="btn" href="#formations">Voir les programmes</a>
+      </div>
+      <div data-cms-exclude>
+        <div class="countdown-time" role="timer" aria-label="Temps restant avant la fin de l’offre">
+          <div><span data-countdown-unit>00</span><small>Heures</small></div>
+          <div><span data-countdown-unit>00</span><small>Minutes</small></div>
+          <div><span data-countdown-unit>00</span><small>Secondes</small></div>
+        </div>
+        <p class="countdown-date" data-countdown-caption>Jusqu’au <time data-countdown-date></time><span> · Heure de Guinée équatoriale</span></p>
+      </div>
+    </div>
+  </section>
+  <section class="container section" aria-labelledby="testimonials-title">
+    <div class="head"><div><p class="eyebrow">Témoignages</p><h2 id="testimonials-title">Ce que disent nos étudiants</h2></div></div>
+    ${reviews.length ? `<div class="student-reviews-grid" data-cms-exclude>${reviews.map(review=>studentReview(review)).join('')}</div>` : `<p>Dites-nous quel module vous avez suivi et quelles recettes ou techniques vous avez pu reproduire.</p>`}
+    <a class="btn outline" href="#contact">Partager mon expérience</a>
+  </section>`;
+}
 function method(){return `<section class="method"><img src="${photo('photo-1488477181946-6428a0291777',1100)}" loading="lazy" width="1000" height="1000" alt="Dessert aux fruits et à la crème"><div class="method-copy"><p class="eyebrow">LA MÉTHODE DULCES VICTORIA</p><h2>Apprenez le geste.<br><em>Comprenez le résultat.</em></h2><p>Une approche progressive pour acquérir des bases utiles, travailler les textures et réaliser vos propres créations.</p><div class="steps">${[['01','Des fondations solides','Génoises, chantilly, crèmes : commencez par les préparations essentielles.'],['02','Des gestes à pratiquer','Reproduisez les techniques et entraînez-vous à votre rythme.'],['03','Vos créations prennent forme','Du gâteau d’anniversaire aux biscuits, construisez votre répertoire gourmand.']].map(x=>`<div class="step"><b>${x[0]}</b><div><strong>${x[1]}</strong><p>${x[2]}</p></div></div>`).join('')}</div><a href="#formations" class="btn light">Trouver mon module →</a></div></section>`}
 function cta(){return `<section class="cta"><div class="container"><div><h2>Votre prochaine création<br><em>commence ici.</em></h2><p>Découvrez le programme qui vous ressemble.</p></div><a class="btn" href="#formations">Choisir ma formation ↗</a></div></section>`}
 const title=(label,heading,intro='')=>`<div class="container page-title"><p class="eyebrow">${label}</p><h1>${heading}</h1>${intro?`<p>${intro}</p>`:''}</div>`;
-function coursePage(c){return title(`MODULE ${c.number} · DÉBUTANT`,c.title,c.short)+`<div class="container program"><div><img src="${photo(c.image,1200)}" alt="${c.alt}" width="1200" height="800"><h2 style="font-size:35px;margin-top:35px">Votre programme, <em>en détail.</em></h2>${c.groups.map(([name,items])=>`<h3>${name}</h3><ul>${items.map(s=>`<li>${s}</li>`).join('')}</ul>`).join('')}<p class="meta">Les indications de résistance à la chaleur désignent les techniques enseignées. La conservation doit respecter les conditions d’hygiène et la chaîne du froid adaptées aux ingrédients.</p></div><aside><span class="tag">POUR COMMENCER AVEC CONFIANCE</span><h3>${c.count} thèmes à explorer</h3><p>Public : débutants<br>Format : formation vidéo<br>Durée : à confirmer<br>Tarif : à confirmer</p><button class="btn" data-enroll="${c.id}">Demander mon inscription →</button><div class="notice">Les supports vidéo et les modalités commerciales seront mis en ligne après validation par l’école. Une demande d’inscription ne constitue pas un paiement ni un accès immédiat.</div><a class="text-link" href="#formations">← Comparer les modules</a></aside></div>`}
-const faqItems=[['Dois-je déjà savoir faire de la pâtisserie ?','Ces trois modules sont conçus pour les débutants. Ils abordent les préparations de base et des techniques accessibles.'],['Quel module choisir ?','Choisissez le module 1 pour les gâteaux à la chantilly, le module 2 pour les crèmes au beurre et le module 3 pour les gâteaux en pot et les biscuits. Le programme détaillé de chaque module est consultable librement.'],['Comment obtenir l’accès à une formation ?','Après ouverture des inscriptions, créez un compte puis envoyez une demande pour le module souhaité. L’école confirme les modalités et valide votre accès. Seuls les contenus publiés et autorisés apparaissent dans votre espace.'],['Quels sont les tarifs et les moyens de paiement ?','Les tarifs et moyens de paiement n’ont pas encore été communiqués par DULCES VICTORIA. Aucun règlement n’est demandé sur ce site tant que ces modalités ne sont pas publiées.'],['Les cours sont-ils déjà disponibles en vidéo ?','Le programme des trois modules est disponible. Les vidéos seront accessibles dans l’espace étudiant à mesure de leur publication et après validation de votre inscription.'],['Puis-je apprendre depuis mon téléphone ?','L’interface s’adapte au téléphone, à la tablette et à l’ordinateur. Une connexion Internet est nécessaire pour accéder à votre compte et consulter les vidéos.'],['Une formation garantit-elle des ventes ?','Le module 3 rassemble des recettes adaptées à un projet de petite activité. Les revenus dépendent de vos coûts, de vos prix, de la demande et de votre organisation. Aucun revenu n’est garanti.']];
+function coursePage(c) {
+  const lessons = lessonCatalog[c.id];
+  const request = `<button class="btn" data-enroll="${c.id}">Demander mon accès</button>`;
+  return `<section class="container course-preview" aria-labelledby="preview-title" data-cms-exclude>
+    <a class="text-link" href="#formations">← Toutes les formations</a>
+    <div class="course-preview-heading">
+      <p class="eyebrow">Module ${Number(c.number)} · Aperçu gratuit</p>
+      <h2 id="preview-title">Introduction à la formation</h2>
+    </div>
+    <video class="course-preview-video" controls playsinline preload="none" poster="${studentPhoto(c)}" aria-labelledby="preview-title" src="/intros/${c.id}.mp4"></video>
+  </section>
+  <section class="container section course-intro">
+    <div><p class="eyebrow">Module ${c.number} · Débutant</p><h1>${c.title}</h1><p>${c.short}</p>
+      <ul class="course-facts"><li>${lessons.length} leçons vidéo</li><li>${courseDuration(c)}</li><li>En français</li></ul>
+      <div class="actions">${request}<button class="btn outline" type="button" data-view-program>Voir le programme ↓</button></div>
+    </div>
+    <img src="${studentPhoto(c)}" alt="Création Dulces Victoria" width="1100" height="800" fetchpriority="high">
+  </section>
+  <section class="container section course-detail" id="course-program" aria-label="Programme de la formation">
+    <div>
+      <div class="course-outcomes" data-cms-exclude>
+        <h2>Ce que vous saurez faire</h2>
+        <ul>${courseGoals[c.id].map(goal=>`<li>${goal}</li>`).join('')}</ul>
+        ${discoveryGuide(c)}
+      </div>
+      <h2 tabindex="-1" id="course-program-title">Le programme</h2>
+      ${c.groups.map(([group, items], index) => `<details class="lesson-group" ${index===0?'open':''}><summary>${group}</summary><ul>${items.map(item=>`<li>${item}</li>`).join('')}</ul></details>`).join('')}
+      <h2 class="video-list-title">Les vidéos du module</h2>
+      <ol class="course-video-list">${lessons.map(([, name, seconds])=>`<li><span>${escape(name)}</span><span>${formatDuration(seconds)}</span></li>`).join('')}</ol>
+    </div>
+    <aside class="panel course-enroll">
+      <h2>Rejoindre la formation</h2>${price}<p>Créez votre compte, envoyez votre demande et revenez dans votre espace étudiant après validation par l’école.</p>
+      ${request}<p class="meta course-terms">L’école traite les demandes manuellement. Aucun paiement en ligne.</p>
+      <div class="course-questions" data-cms-exclude>
+        <details><summary>Faut-il déjà savoir pâtisser ?</summary><p>Ce module est conçu pour les débutants.</p></details>
+        <details><summary>Quand pourrai-je regarder les leçons ?</summary><p>L’introduction est accessible dès maintenant. Les leçons s’ouvrent dans votre espace étudiant après validation de votre demande.</p></details>
+      </div>
+    </aside>
+  </section>
+  ${courseTestimonials(c)}
+  <div class="mobile-course-access" data-cms-exclude hidden>
+    <span><strong>19 990 FCFA</strong><del>50 000 FCFA</del></span>${request}
+  </div>
+  <section class="container section course-related">
+    <div class="head"><h2>Découvrez aussi</h2><a class="text-link" href="#formations">Tous les modules →</a></div>
+    <div class="cards">${courses.filter(other=>other.id!==c.id).map(card).join('')}</div>
+  </section>`;
+}
+const faqItems=[['Dois-je déjà savoir faire de la pâtisserie ?','Ces trois modules sont conçus pour les débutants. Ils abordent les préparations de base et des techniques accessibles.'],['Quel module choisir ?','Choisissez le module 1 pour les gâteaux à la chantilly, le module 2 pour les crèmes au beurre et le module 3 pour les gâteaux en pot et les biscuits. Le programme détaillé de chaque module est consultable librement.'],['Comment obtenir l’accès à une formation ?','Créez un compte puis envoyez une demande pour le module souhaité. L’école valide ensuite votre accès. Seuls les contenus publiés et autorisés apparaissent dans votre espace.'],['Quels sont les tarifs et les moyens de paiement ?','L’offre affiche 19 990 FCFA au lieu de 50 000 FCFA pour chaque formation. Contactez l’école pour les modalités de paiement. Aucun règlement n’est demandé sur ce site tant que ces modalités ne sont pas publiées.'],['Les cours sont-ils déjà disponibles en vidéo ?','Le programme des trois modules est disponible. Les vidéos seront accessibles dans l’espace étudiant à mesure de leur publication et après validation de votre inscription.'],['Puis-je apprendre depuis mon téléphone ?','L’interface s’adapte au téléphone, à la tablette et à l’ordinateur. Une connexion Internet est nécessaire pour accéder à votre compte et consulter les vidéos.'],['Une formation garantit-elle des ventes ?','Le module 3 rassemble des recettes adaptées à un projet de petite activité. Les revenus dépendent de vos coûts, de vos prix, de la demande et de votre organisation. Aucun revenu n’est garanti.']];
 function faq(){return title('ON VOUS RÉPOND','Un peu de clarté.<br><em>Beaucoup d’envie.</em>')+`<section class="container section" style="padding-top:0;max-width:850px"><div class="faq-list">${faqItems.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>`}
-function auth(mode='login'){authMode=mode;const signup=mode==='signup',reset=mode==='reset';openModal(`<p class="eyebrow">VOTRE ESPACE DULCES VICTORIA</p><h2 id="modal-title">${reset?'Retrouvez votre accès.':signup?'Votre aventure commence.':'Ravi de vous retrouver.'}</h2>${!ready?unavailable:''}<div class="auth-tabs"><button data-auth="login" class="${!signup&&!reset?'active':''}">Connexion</button><button data-auth="signup" class="${signup?'active':''}">Créer un compte</button></div><form id="auth-form">${signup?'<label>Votre nom<input name="name" autocomplete="name" required maxlength="100"></label>':''}<label>Adresse e-mail<input name="email" type="email" autocomplete="email" required maxlength="254"></label>${!reset?`<label>Mot de passe<input name="password" type="password" autocomplete="${signup?'new-password':'current-password'}" minlength="8" required></label>`:''}<p id="auth-feedback" role="status"></p><button class="btn" type="submit" ${!ready?'disabled':''}>${reset?'Envoyer le lien':signup?'Créer mon compte':'Me connecter'} →</button>${!signup&&!reset?'<button type="button" class="text-link" data-auth="reset" style="display:block;margin-top:18px">Mot de passe oublié ?</button>':''}<p class="auth-foot">${signup?'En créant un compte, vous acceptez les <a href="#conditions">conditions d’accès</a> et prenez connaissance de la <a href="#confidentialite">politique de confidentialité</a>.':'Vos formations vous attendent dans votre espace personnel.'}</p></form>`);$('#auth-form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('[type=submit]');b.disabled=true;try{if(reset){await backend.resetPassword(f.get('email'));$('#auth-feedback').className='success';$('#auth-feedback').textContent='Si cette adresse correspond à un compte, un e-mail de réinitialisation a été envoyé.'}else{if(signup)await backend.signup(f.get('name'),f.get('email'),f.get('password'));else await backend.login(f.get('email'),f.get('password'));modal.close();location.hash='espace'}}catch(err){$('#auth-feedback').className='error';$('#auth-feedback').textContent=errorMessage(err)}finally{b.disabled=false}}}
-function errorMessage(err){console.error(err?.code||err?.message);const code=err?.code||'';if(/invalid-credential|wrong-password|user-not-found/.test(code))return 'Adresse e-mail ou mot de passe incorrect.';if(/email-already-in-use/.test(code))return 'Cette adresse est déjà utilisée. Connectez-vous ou réinitialisez votre mot de passe.';if(/too-many-requests/.test(code))return 'Trop de tentatives. Réessayez dans quelques instants.';if(/permission-denied|unauthorized/.test(code))return 'Votre compte ne dispose pas de l’autorisation nécessaire.';if(/network/.test(code))return 'Connexion impossible. Vérifiez votre accès à Internet.';return 'Cette opération n’a pas abouti. Réessayez dans quelques instants.'}
-async function enroll(id){if(!ready){openModal(`<h2 id="modal-title">Les inscriptions se préparent.</h2><p>Le programme est disponible. L’ouverture des inscriptions et les tarifs seront annoncés par DULCES VICTORIA.</p><a href="#contact" class="btn">Informations de contact →</a>`);return}if(!currentUser){auth('signup');return}const c=courses.find(c=>c.id===id);openModal(`<h2 id="modal-title">Votre demande d’inscription.</h2><p>${c.title}</p><div class="notice">Le tarif reste à confirmer. Vous envoyez uniquement une demande, sans paiement ni engagement d’achat. L’école validera les modalités avant l’ouverture de votre accès.</div><button id="confirm-enroll" class="btn">Envoyer ma demande →</button><p role="status" id="enroll-feedback"></p>`);$('#confirm-enroll').onclick=async e=>{e.target.disabled=true;try{await backend.requestEnrollment(id);modal.close();toast('Votre demande a été enregistrée. Retrouvez son statut dans votre espace.');location.hash='espace';if(location.hash==='#espace')render()}catch(err){$('#enroll-feedback').textContent=errorMessage(err);e.target.disabled=false}}}
-async function student(){if(!currentUser){main.innerHTML=title('ESPACE ÉTUDIANT','Votre savoir-faire<br><em>a son espace.</em>')+`<div class="container section" style="padding-top:0"><div class="panel"><p>Connectez-vous pour retrouver vos demandes d’inscription, vos formations autorisées et votre progression.</p><button class="btn" data-auth="login">Me connecter →</button>${!ready?unavailable:''}</div></div>`;return}main.innerHTML='<div class="loading" role="status">Chargement de votre espace…</div>';try{const data=await backend.getStudentData();if((location.hash||'#accueil')!=='#espace')return;const enrollments=data.enrollments||[],progress=data.progress||{};main.innerHTML=`<div class="container dashboard"><div class="dashboard-head"><div><p class="eyebrow">VOTRE ESPACE ÉTUDIANT</p><h1>Bonjour, <em>${escape(currentUser.displayName||'et bienvenue')}.</em></h1></div><div class="actions">${admin?'<a class="btn outline small" href="#admin">Administration</a>':''}<button class="btn outline small" data-logout>Déconnexion</button></div></div>${!currentUser.emailVerified?'<div class="notice">Pensez à vérifier votre adresse e-mail à l’aide du message reçu lors de votre inscription.</div>':''}<div class="cards">${courses.map(c=>{const en=enrollments.find(e=>e.courseId===c.id),allowed=en&&['approved','active'].includes(en.status),done=Array.isArray(progress[c.id])?progress[c.id].length:0;return `<article class="panel"><p class="eyebrow">MODULE ${c.number}</p><h3>${c.title}</h3><p class="meta">${allowed?'Accès autorisé':en?.status==='pending'?'Demande en attente':en?.status==='rejected'?'Demande non retenue':en?.status==='suspended'?'Accès suspendu':'Aucune inscription'}</p>${allowed?`<div class="progress" aria-label="Progression ${done} thèmes terminés"><span style="width:${Math.min(100,done/c.count*100)}%"></span></div><p class="meta">${done} thème(s) marqué(s) comme terminé(s)</p><button class="btn small" data-open-course="${c.id}">Mes leçons →</button>`:en?.status==='pending'?'<p class="meta">L’école examinera votre demande.</p>':`<button class="text-link" data-enroll="${c.id}">Demander mon inscription →</button>`}</article>`}).join('')}</div><div id="lesson-panel"></div></div>`}catch(err){main.innerHTML=title('ESPACE ÉTUDIANT','Votre espace est indisponible.')+`<div class="container section"><p class="error">${errorMessage(err)}</p><button class="btn" data-refresh>Réessayer</button></div>`}}
-let videoObjectUrl,activeHls,videoRefreshTimer;
-function clearPlayer(){if(activeHls){activeHls.destroy();activeHls=null}clearTimeout(videoRefreshTimer);videoObjectUrl=null}
-async function playLesson(courseId,lesson){clearPlayer();const token=await backend.getLessonVideo(courseId,lesson.id);$('#player').innerHTML=`<h3>${escape(lesson.title)}</h3><div class="video-frame"><video controls controlsList="nodownload" playsinline preload="metadata"></video><span class="video-watermark" aria-hidden="true">${escape(token.watermark||currentUser?.email||'DULCES VICTORIA')}</span></div><p class="meta">Lecture personnelle · DULCES VICTORIA</p><p id="video-feedback" role="status"></p>`;const video=$('#player video');async function attach(value,resume=0){if(value.type==='hls'&&!video.canPlayType('application/vnd.apple.mpegurl')){const {default:Hls}=await import('https://cdn.jsdelivr.net/npm/hls.js@1.6.15/+esm');if(!Hls.isSupported())throw new Error('Lecture vidéo non prise en charge');if(activeHls)activeHls.destroy();activeHls=new Hls();activeHls.loadSource(value.url);activeHls.attachMedia(video)}else video.src=value.url;video.addEventListener('loadedmetadata',()=>{if(resume)video.currentTime=resume},{once:true});const expiry=typeof value.expiresAt==='number'?value.expiresAt:new Date(value.expiresAt).getTime();const delay=Number.isFinite(expiry)?Math.max(30000,expiry-Date.now()-60000):12*60*1000;videoRefreshTimer=setTimeout(async()=>{try{const position=video.currentTime,playing=!video.paused;const renewed=await backend.getLessonVideo(courseId,lesson.id);await attach(renewed,position);if(playing)await video.play()}catch{const f=$('#video-feedback');if(f)f.textContent='Votre session de lecture a expiré. Relancez la leçon pour continuer.'}},delay)}try{await attach(token);video.onerror=()=>{$('#video-feedback').textContent='La vidéo ne peut pas être lue pour le moment. Réessayez ou contactez l’école.'}}catch{$('#video-feedback').textContent='Le lecteur vidéo est indisponible sur ce navigateur. Réessayez avec un navigateur à jour.'}$('#player').scrollIntoView({behavior:'smooth'})}
+const googleIcon = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="#4285f4" d="M21.8 12.2c0-.7-.1-1.4-.2-2.1H12v4h5.5a4.7 4.7 0 0 1-2 3v2.6h3.3c2-1.8 3-4.4 3-7.5Z"/><path fill="#34a853" d="M12 22c2.7 0 5-1 6.8-2.3l-3.3-2.6c-.9.6-2.1 1-3.5 1-2.6 0-4.9-1.8-5.7-4.2H3v2.7a10 10 0 0 0 9 5.4Z"/><path fill="#fbbc05" d="M6.3 13.9a6 6 0 0 1 0-3.8V7.4H3a10 10 0 0 0 0 9.2l3.3-2.7Z"/><path fill="#ea4335" d="M12 6c1.5 0 2.9.5 3.9 1.5l2.9-2.8A9.6 9.6 0 0 0 12 2a10 10 0 0 0-9 5.4l3.3 2.7A6 6 0 0 1 12 6Z"/></svg>';
+const passwordEye = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/><path class="eye-slash" d="m4 4 16 16"/></svg>';
+function profileFields(name = '') {
+  const flag = code => String.fromCodePoint(...[...code].map(letter => 127397 + letter.charCodeAt(0)));
+  const regions = Object.keys(backend.phoneRegions).sort((a,b)=>backend.regionName(a).localeCompare(backend.regionName(b),'fr'));
+  return `<label>Nom complet<input name="name" value="${escape(name)}" autocomplete="name" required maxlength="120"></label>
+    <div class="phone-grid">
+      <label>Pays et indicatif<select name="country" autocomplete="country" required>
+        <option value="" selected disabled>Choisir un pays</option>
+        ${regions.map(code=>`<option value="${code}">${flag(code)} ${escape(backend.regionName(code))} (${code}) +${backend.phoneRegions[code][0]}</option>`).join('')}
+      </select></label>
+      <label>Numéro de téléphone<input name="telephone" type="tel" autocomplete="tel-national" required maxlength="40" placeholder="Numéro national"></label>
+    </div>`;
+}
+let pendingCourse = null;
+function finishAuth() {
+  modal.close();
+  if ((studentRoute() && location.hash !== '#inscription') || ['#admin','#admin-contenu'].includes(location.hash)) render();
+  else location.hash = 'espace';
+}
+function auth(mode = 'login') {
+  const signup = mode === 'signup', reset = mode === 'reset';
+  openModal(`<p class="eyebrow">ESPACE ÉTUDIANT</p><h2 id="modal-title">${reset?'Réinitialiser mon mot de passe':signup?'Créer mon compte':'Me connecter'}</h2>
+    ${!ready?unavailable:''}<div class="auth-tabs"><button data-auth="login" class="${!signup&&!reset?'active':''}">Connexion</button><button data-auth="signup" class="${signup?'active':''}">Créer un compte</button></div>
+    ${reset?'':`<button id="google-auth" class="btn outline google-auth" type="button" ${ready?'':'disabled'}>${googleIcon} Continuer avec Google</button><p class="auth-divider">ou avec votre adresse e-mail</p>`}
+    <form id="auth-form">${signup?profileFields():''}
+    <label>Adresse e-mail<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+    ${reset?'':`<div class="password-row"><label>Mot de passe<input id="student-password" name="password" type="password" autocomplete="${signup?'new-password':'current-password'}" ${signup?'minlength="8"':''} required></label><button class="text-link password-toggle" type="button" aria-controls="student-password" aria-pressed="false" aria-label="Afficher le mot de passe">${passwordEye}</button></div>`}
+    <p id="auth-feedback" role="status"></p><button class="btn" type="submit" ${ready?'':'disabled'}>${reset?'Envoyer le lien':signup?'Créer mon compte':'Me connecter'}</button>
+    ${!signup&&!reset?'<button type="button" class="text-link" data-auth="reset" style="display:block;margin-top:18px">Mot de passe oublié ?</button>':''}
+    <p class="auth-foot">En créant un compte, vous acceptez les <a href="#conditions">conditions d’accès</a> et prenez connaissance de la <a href="#confidentialite">politique de confidentialité</a>.</p></form>`);
+  const form = $('#auth-form'), google = $('#google-auth'), feedback = $('#auth-feedback');
+  const submit = form.querySelector('[type=submit]');
+  const toggle = form.querySelector('.password-toggle');
+  if (toggle) toggle.onclick = () => {
+    const password = form.elements.password, show = password.type === 'password';
+    password.type = show?'text':'password';
+    toggle.setAttribute('aria-label', show?'Masquer le mot de passe':'Afficher le mot de passe');
+    toggle.setAttribute('aria-pressed', String(show));
+  };
+  const action = async operation => {
+    submit.disabled = true;
+    if (google) google.disabled = true;
+    feedback.textContent = '';
+    try { await operation(); }
+    catch (err) { feedback.className = 'error'; feedback.textContent = errorMessage(err); }
+    finally { submit.disabled = false; if (google) google.disabled = false; }
+  };
+  if (google) google.onclick = () => action(async () => { await backend.loginGoogle(); finishAuth(); });
+  form.onsubmit = e => {
+    e.preventDefault();
+    const fields = new FormData(form);
+    action(async () => {
+      if (reset) {
+        await backend.resetPassword(fields.get('email').trim());
+        feedback.className = 'success';
+        feedback.textContent = 'Si cette adresse correspond à un compte, un lien a été envoyé.';
+        return;
+      }
+      if (signup) await backend.signup(fields);
+      else await backend.login(fields.get('email').trim(), fields.get('password'));
+      finishAuth();
+    });
+  };
+}
+function completeProfile(user) {
+  main.innerHTML = title('ESPACE ÉTUDIANT','Compléter mon profil')+`<section class="container section student-profile"><form class="panel"><p>Indiquez votre téléphone et votre pays pour finaliser votre profil étudiant.</p>${profileFields(user.displayName)}<p role="status"></p><button class="btn">Enregistrer mon profil</button> <button type="button" class="text-link" data-logout>Déconnexion</button></form></section>`;
+  const form = $('.student-profile form');
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const button = form.querySelector('.btn');
+    button.disabled = true;
+    try { await backend.saveProfile(new FormData(form)); await student(); }
+    catch (err) { form.querySelector('[role=status]').textContent = errorMessage(err); button.disabled = false; }
+  };
+}
+function errorMessage(err){console.error(err?.code||err?.message);const code=err?.code||'';if(code==='course-not-published')return 'Synchronisez les leçons et vérifiez que le module est publié avant de l’autoriser.';if(code==='student-inactive')return 'Le profil étudiant doit être complet et actif.';if(code==='enrollment-missing')return 'Cette demande est introuvable. Actualisez la liste.';if(code==='invalid-profile')return 'Vérifiez votre nom, votre téléphone et votre pays.';if(code==='auth/operation-not-allowed')return 'La connexion Google est momentanément indisponible. Vous pouvez utiliser votre adresse e-mail.';if(/popup-closed|cancelled-popup/.test(code))return 'La fenêtre Google a été fermée.';if(/popup-blocked/.test(code))return 'Autorisez les fenêtres contextuelles pour choisir votre compte Google.';if(/account-exists-with-different-credential/.test(code))return 'Cette adresse est déjà associée à un compte. Connectez-vous avec votre méthode habituelle.';if(/invalid-credential|wrong-password|user-not-found/.test(code))return 'Adresse e-mail ou mot de passe incorrect.';if(/email-already-in-use/.test(code))return 'Cette adresse est déjà utilisée. Connectez-vous ou réinitialisez votre mot de passe.';if(/too-many-requests/.test(code))return 'Trop de tentatives. Réessayez dans quelques instants.';if(/permission-denied|unauthorized/.test(code))return 'Votre compte ne dispose pas de l’autorisation nécessaire.';if(/network/.test(code))return 'Connexion impossible. Vérifiez votre accès à Internet.';return 'Cette opération n’a pas abouti. Réessayez dans quelques instants.'}
+async function enroll(id){if(!ready){openModal(`<h2 id="modal-title">Les inscriptions se préparent.</h2><p>Le programme est disponible. L’ouverture des inscriptions sera annoncée par DULCES VICTORIA.</p><a href="#contact" class="btn">Informations de contact →</a>`);return}if(!currentUser){pendingCourse=id;auth('signup');return}
+const profile = await backend.getProfile().catch(() => undefined);
+if (profile === undefined) { toast('Impossible de vérifier votre profil. Réessayez.'); return; }
+if (!profile) { pendingCourse=id; if (studentRoute()) void student(); else location.hash='espace'; return; }
+if (profile.status!=='active') { toast('Votre profil doit être actif pour demander un accès.'); return; }
+const c=courses.find(c=>c.id===id);openModal(`<h2 id="modal-title">Votre demande d’inscription.</h2><p>${c.title}</p><div class="notice">Aucun paiement en ligne. Votre demande est envoyée à l’école qui pourra autoriser l’accès à ce module.</div><button id="confirm-enroll" class="btn">Envoyer ma demande →</button><p role="status" id="enroll-feedback"></p>`);$('#confirm-enroll').onclick=async e=>{e.target.disabled=true;try{const request=await backend.requestEnrollment(id);modal.close();toast(({active:'Ce module est déjà autorisé.',revoked:'Cet accès a été retiré. Contactez l’école.',pending:'Votre demande est en attente dans votre espace étudiant.'})[request.status] || 'Consultez le statut dans votre espace.');location.hash='espace';if(location.hash==='#espace')render()}catch(err){$('#enroll-feedback').textContent=errorMessage(err);e.target.disabled=false}}}
+let stopStudentEnrollments;
+let studentEnrollmentUser;
+function enrollmentFingerprint(rows) {
+  return JSON.stringify(rows.map(row => [row.id, row.status, row.expiresAt?.toMillis?.() ?? null]).sort((a,b) => a[0].localeCompare(b[0])));
+}
+function stopWatchingStudent() {
+  stopStudentEnrollments?.();
+  stopStudentEnrollments = undefined;
+  studentEnrollmentUser = undefined;
+}
+async function connectStudentEnrollments(user, initial) {
+  if (studentEnrollmentUser === user) return;
+  stopWatchingStudent();
+  studentEnrollmentUser = user;
+  let fingerprint = enrollmentFingerprint(initial);
+  try {
+    const unsubscribe = await backend.watchStudentEnrollments(rows => {
+      if (studentEnrollmentUser !== user || currentUser !== user) return;
+      const next = enrollmentFingerprint(rows);
+      if (next === fingerprint) return;
+      fingerprint = next;
+      clearPlayer();
+      toast('Vos accès de formation ont été mis à jour.');
+      void student();
+    }, () => toast('Actualisez votre espace pour vérifier vos accès.'));
+    if (studentEnrollmentUser === user && currentUser === user) stopStudentEnrollments = unsubscribe;
+    else unsubscribe();
+  } catch { if (studentEnrollmentUser === user) stopWatchingStudent(); }
+}
+const studentPhotos = {chantilly:'petites-voitures', 'creme-au-beurre':'licorne-doree', 'gateaux-en-pot':'desserts-en-pot'};
+const studentPhoto = course => `/creations/gateau-${studentPhotos[course.id]}.webp`;
+const hasAccess = enrollment => enrollment?.status === 'active' &&
+  (!enrollment.expiresAt || enrollment.expiresAt.toMillis() > Date.now());
+const lessonLink = (id, lesson) => `#espace/${id}/${encodeURIComponent(lesson.id)}`;
+const playable = lesson => Boolean(lesson.videoAssetId || lesson.videoPath);
 
-async function showLessons(id){const panel=$('#lesson-panel');panel.innerHTML='<div class="panel" role="status">Chargement des leçons…</div>';panel.scrollIntoView({behavior:'smooth'});try{const lessons=await backend.getLessons(id),data=await backend.getStudentData(),done=data.progress?.[id]||[];panel.innerHTML=`<section class="panel"><p class="eyebrow">MA FORMATION</p><h2 style="font-size:35px">${courses.find(c=>c.id===id).title}</h2>${lessons.length?`<div id="player"></div>${lessons.map(l=>`<div class="lesson-row"><div><strong>${escape(l.title)}</strong><div class="meta">${l.videoPath?'Vidéo disponible':'Vidéo à venir'}</div></div><div class="actions">${l.videoPath?`<button class="btn outline small" data-video="${escape(l.id)}">Regarder</button>`:''}<label style="margin:0;display:flex;gap:10px;align-items:center"><input style="width:auto;margin:0" type="checkbox" data-progress="${escape(l.id)}" ${done.includes(l.id)?'checked':''}> Terminée</label></div></div>`).join('')}`:'<div class="notice">Votre accès est validé. Les vidéos de cette formation ne sont pas encore publiées. Elles apparaîtront ici après leur mise en ligne par l’école.</div>'}</section>`;panel.querySelectorAll('[data-video]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const l=lessons.find(l=>l.id===b.dataset.video);await playLesson(id,l)}catch(err){toast(errorMessage(err))}finally{b.disabled=false}});panel.querySelectorAll('[data-progress]').forEach(input=>input.onchange=async()=>{input.disabled=true;try{await backend.saveProgress(id,input.dataset.progress,input.checked);toast('Progression enregistrée.')}catch(err){input.checked=!input.checked;toast(errorMessage(err))}finally{input.disabled=false}})}catch(err){panel.innerHTML=`<div class="panel error">${errorMessage(err)}</div>`}}
-async function adminPage(){if(!currentUser||!admin){main.innerHTML=title('ADMINISTRATION','Accès réservé.')+`<div class="container section"><p>Cette page est réservée à l’équipe autorisée de DULCES VICTORIA.</p><a class="btn" href="#espace">Mon espace →</a></div>`;return}main.innerHTML='<div class="loading">Chargement de l’administration…</div>';try{const data=await backend.adminGetData();if(location.hash!=='#admin')return;main.innerHTML=`<div class="container dashboard"><div class="dashboard-head"><h1>Le bureau <em>de l’école.</em></h1><a href="#espace" class="btn outline small">Espace étudiant</a></div><div class="panel"><h3>Demandes & accès</h3><p>Validez un accès après confirmation des modalités avec l’apprenant. Une demande seule ne confirme aucun règlement.</p>${data.enrollments?.length?data.enrollments.map(e=>`<div class="lesson-row"><div><strong>${escape(e.displayName||e.email||e.uid)}</strong><div class="meta">${escape(e.email||'')} · ${escape(courses.find(c=>c.id===e.courseId)?.title||e.courseId)} · ${escape(e.status)}</div></div><div class="actions"><button class="btn small" data-decision="approved" data-id="${escape(e.id)}">Autoriser</button><button class="btn outline small" data-decision="rejected" data-id="${escape(e.id)}">Refuser</button><button class="btn outline small" data-decision="suspended" data-id="${escape(e.id)}">Suspendre</button></div></div>`).join(''):'<p>Aucune demande pour le moment.</p>'}</div><div class="panel"><h3>Publier ou modifier une leçon</h3><p class="meta">Déposez d’abord la vidéo dans Firebase Storage, dans le dossier protégé du module, puis indiquez son chemin. Utilisez le même identifiant pour modifier une leçon.</p><form id="lesson-form"><div class="form-grid"><label>Module<select name="course">${courses.map(c=>`<option value="${c.id}">${c.title}</option>`).join('')}</select></label><label>Identifiant de la leçon<input name="id" required pattern="[a-z0-9-]+" placeholder="ex. genoise-classique" maxlength="80"></label><label>Titre<input name="title" required maxlength="160"></label><label>Ordre<input name="order" type="number" required min="1" max="999" value="1"></label></div><label>Chemin de la vidéo dans Storage<input name="videoPath" required placeholder="courses/chantilly/videos/genoise-classique.mp4" maxlength="400"></label><button class="btn" type="submit">Enregistrer la leçon</button><p role="status" id="admin-feedback"></p></form></div></div>`;$('#lesson-form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('button');b.disabled=true;try{await backend.adminSaveLesson(f.get('course'),{id:f.get('id'),title:f.get('title'),order:Number(f.get('order')),videoPath:f.get('videoPath')});$('#admin-feedback').textContent='Leçon enregistrée.'}catch(err){$('#admin-feedback').textContent=errorMessage(err)}finally{b.disabled=false}}}catch(err){main.innerHTML=title('ADMINISTRATION','Chargement impossible.')+`<p class="container error">${errorMessage(err)}</p>`}}
-const legal={mentions:['MENTIONS LÉGALES','Informations sur l’éditeur.',`<h2>DULCES VICTORIA</h2><p>École de pâtisserie représentée par Mme RONINE WAKEU.</p><h2>Informations en cours de validation</h2><p>La raison sociale complète, le siège, l’immatriculation et les coordonnées de contact de l’éditeur seront publiés après communication par DULCES VICTORIA. Les coordonnées du prestataire technique ne sont pas celles de l’école.</p><h2>Hébergement et services</h2><p>Le site est destiné à être hébergé par Vercel. Les comptes, demandes d’accès et contenus pédagogiques utilisent Google Firebase lorsque ces services sont activés.</p><h2>Illustrations</h2><p>Les photographies d’illustration proviennent d’Unsplash. Elles ne constituent pas des réalisations attribuées à l’école.</p>`],confidentialite:['CONFIDENTIALITÉ','Vos données, avec attention.',`<h2>Données nécessaires</h2><p>Lorsque la plateforme est activée, la création de compte utilise votre nom et votre adresse e-mail. Le mot de passe est géré par Firebase Authentication. Les demandes d’inscription, droits d’accès et leçons terminées sont enregistrés pour fournir le service de formation.</p><h2>Accès aux informations</h2><p>Vous accédez aux informations de votre propre compte. L’équipe autorisée de l’école peut examiner les demandes et gérer les accès. Les données sont traitées au moyen de Google Firebase et de l’hébergement Vercel.</p><h2>Stockage sur votre appareil</h2><p>Firebase peut conserver une session d’authentification sur votre navigateur pour permettre la connexion. Aucun outil publicitaire ni mesure d’audience facultative n’est ajouté à cette version du site. Les images d’illustration sont chargées depuis Unsplash.</p><h2>Vos demandes</h2><p>Les coordonnées pour demander l’accès, la rectification ou la suppression de vos données seront publiées par l’éditeur avant l’ouverture des inscriptions. La durée de conservation et les modalités juridiques complètes restent à valider par DULCES VICTORIA.</p>`],conditions:['CONDITIONS D’ACCÈS','Apprendre dans un cadre clair.',`<h2>Programmes et disponibilité</h2><p>Le site présente trois programmes pour débutants. Les durées, tarifs, dates d’ouverture, supports et modalités de paiement restent à confirmer par l’école. Un programme affiché ne signifie pas que toutes ses vidéos sont déjà publiées.</p><h2>Compte et accès</h2><p>Chaque apprenant dispose d’un compte personnel. La demande d’inscription est transmise à l’école. L’accès aux contenus nécessite une autorisation de l’équipe et peut être suspendu. Ne partagez pas vos identifiants.</p><h2>Aucun paiement sur cette version</h2><p>Aucun paiement n’est encaissé par le site. Une demande d’inscription ne constitue pas une commande payante. Les modalités de vente, de remboursement et d’accès dans le temps doivent être communiquées et acceptées avant toute vente.</p><h2>Contenus pédagogiques</h2><p>Les vidéos et ressources sont destinées à l’apprentissage personnel de l’utilisateur autorisé. Leur reproduction ou leur diffusion nécessite l’accord du titulaire des droits.</p><h2>Projet professionnel</h2><p>Les formations transmettent des techniques de pâtisserie. Aucun résultat commercial ni revenu n’est garanti. Les conditions complètes seront finalisées par l’éditeur avant l’ouverture commerciale.</p>`]};
-function contact(){return title('CONTACT','Gardons le contact.<br><em>La suite se prépare.</em>')+`<section class="container section split" style="padding-top:0"><div><h2 style="font-size:32px">Une question sur votre parcours ?</h2><p>Consultez les programmes détaillés et les réponses aux questions fréquentes pour préparer votre choix.</p><a class="btn outline" href="#faq">Consulter la FAQ →</a></div><div class="panel"><h3>DULCES VICTORIA</h3><p>Les coordonnées officielles de l’école seront publiées après leur confirmation. Les tarifs et les dates d’ouverture des formations seront précisés à cette occasion.</p>${ready?'<p>Vous pouvez déjà envoyer une demande d’inscription depuis la fiche de votre formation, puis suivre son statut dans votre espace.</p><a class="btn" href="#formations">Choisir mon module →</a>':unavailable}</div></section>`}
-function render(){let route;try{route=decodeURIComponent(location.hash.slice(1)||'accueil')}catch{route='introuvable'};modal.close();clearPlayer();if(route==='espace'){student();return}if(route==='admin'){adminPage();return}if(route.startsWith('formation/')){const c=courses.find(c=>c.id===route.split('/')[1]);main.innerHTML=c?coursePage(c):title('PAGE INTROUVABLE','Cette formation est introuvable.')+'<div class="container section"><a href="#formations" class="btn">Nos formations →</a></div>';document.title=c?`${c.title} — DULCES VICTORIA`:'DULCES VICTORIA';return}document.title='DULCES VICTORIA — L’école de pâtisserie';if(route==='accueil')main.innerHTML=home();else if(route==='formations'){main.innerHTML=catalog();filter='all';search=''}else if(route==='a-propos')main.innerHTML=title('L’ÉCOLE DULCES VICTORIA','La passion se transmet.<br><em>Le savoir-faire se construit.</em>','Une école portée par Mme RONINE WAKEU, pour accompagner vos premiers pas dans l’univers de la pâtisserie.')+method()+cta();else if(route==='faq')main.innerHTML=faq();else if(route==='contact')main.innerHTML=contact();else if(legal[route]){const[l,h,t]=legal[route];main.innerHTML=title(l,h)+`<article class="container legal">${t}</article>`}else main.innerHTML=title('PAGE INTROUVABLE','Revenons à l’essentiel.')+'<div class="container section"><a class="btn" href="#accueil">Retour à l’accueil →</a></div>'}
-function applyFilters(){const results=courses.filter(c=>(filter==='all'||c.category===filter)&&`${c.title} ${c.short} ${c.groups.flat(2).join(' ')}`.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(search.normalize('NFD').replace(/[\u0300-\u036f]/g,'')));$('#catalog').innerHTML=results.length?results.map(card).join(''):'<p class="empty" role="status">Aucune formation ne correspond à votre recherche.</p>'}
-document.addEventListener('click',async e=>{const authButton=e.target.closest('[data-auth]');if(authButton){auth(authButton.dataset.auth);return}const en=e.target.closest('[data-enroll]');if(en){enroll(en.dataset.enroll);return}if(e.target.closest('[data-logout]')){try{await backend.logout();toast('Vous êtes déconnecté.')}catch(err){toast(errorMessage(err))}return}const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>{x.classList.toggle('active',x===f);x.setAttribute('aria-pressed',String(x===f))});applyFilters();return}const l=e.target.closest('[data-open-course]');if(l){showLessons(l.dataset.openCourse);return}if(e.target.closest('[data-refresh]'))render();const d=e.target.closest('[data-decision]');if(d){d.disabled=true;try{await backend.adminUpdateEnrollment(d.dataset.id,d.dataset.decision);await adminPage();toast('Accès mis à jour.')}catch(err){toast(errorMessage(err));d.disabled=false}}});document.addEventListener('input',e=>{if(e.target.matches('.search')){search=e.target.value.toLocaleLowerCase('fr');applyFilters()}});
-$('.menu').onclick=()=>{const expanded=$('.menu').getAttribute('aria-expanded')==='true';$('.menu').setAttribute('aria-expanded',String(!expanded));$('#navigation').classList.toggle('open',!expanded)};$('#account').onclick=()=>{if(currentUser)location.hash='espace';else auth('login')};window.addEventListener('hashchange',()=>{$('#navigation').classList.remove('open');$('.menu').setAttribute('aria-expanded','false');render();window.scrollTo(0,0);main.focus({preventScroll:true})});$('#year').textContent=new Date().getFullYear();render();
-try{ready=await backend.backendReady();if(ready)await backend.watchAuth((user,meta={})=>{currentUser=user;admin=Boolean(meta.isAdmin);$('#account').textContent=user?'Mon espace ↗':'Connexion ↗';if(['#espace','#admin','#contact'].includes(location.hash))render()})}catch(err){console.error('Backend unavailable:',err?.code||err?.message)}
+function studentCard(course, enrollment, completed) {
+  const allowed = hasAccess(enrollment);
+  const count = lessonCatalog[course.id].length;
+  const status = allowed ? 'Accès autorisé' : ({pending:'Demande en attente',revoked:'Accès retiré',active:'Accès expiré'})[enrollment?.status];
+  const action = allowed
+    ? `<a class="btn small" href="#espace/${course.id}">Ouvrir le module →</a>`
+    : !enrollment ? `<button class="btn small" data-enroll="${course.id}">Demander mon inscription →</button>`
+    : enrollment.status === 'pending' ? '<p class="meta">L’école examine votre demande.</p>'
+    : '<a class="text-link" href="#contact">Contacter l’école →</a>';
+  return `<article class="student-card"><img src="${studentPhoto(course)}" alt="Création Dulces Victoria" loading="lazy" width="480" height="320">
+    <div class="student-card-body"><div class="student-card-meta"><span class="eyebrow">Module ${course.number}</span>${status ? `<span class="student-status">${status}</span>` : ''}</div>
+    <h2>${course.title}</h2><p>${course.short}</p>
+    <p class="student-metadata"><strong>${count} leçons vidéo</strong><span>${courseDuration(course)}</span></p>
+    ${allowed ? `<label class="module-progress">${completed} leçons terminées sur ${count}<progress max="${count}" value="${completed}"></progress></label>` : ''}
+    ${action}</div></article>`;
+}
+
+let studentRenderId = 0;
+async function student() {
+  const renderId = ++studentRenderId;
+  const user = currentUser;
+  const route = location.hash;
+  const alive = () => renderId === studentRenderId && user === currentUser && route === location.hash;
+  document.title = 'Espace étudiant — DULCES VICTORIA';
+  if (authLoading) {
+    main.innerHTML = '<div class="loading" role="status">Vérification de votre session…</div>';
+    return;
+  }
+  if (!user) {
+    main.innerHTML = cmsStudentLanding().replace('<button class="btn">','<button class="btn" data-auth="login">')
+      .replace('<button class="btn outline">','<button class="btn outline" data-auth="signup">');
+    return;
+  }
+  main.innerHTML = '<div class="loading" role="status">Chargement de votre espace…</div>';
+  try {
+    const profile = await backend.getProfile();
+    if (!alive()) return;
+    if (!profile) { completeProfile(user); return; }
+    if (profile.status === 'suspended') {
+      main.innerHTML = title('ESPACE ÉTUDIANT','Votre compte est suspendu.') +
+        '<div class="container section"><a href="#contact" class="btn">Contacter l’école</a> <button class="text-link" data-logout>Déconnexion</button></div>';
+      return;
+    }
+    const data = await backend.getStudentData();
+    if (!alive()) return;
+    const {enrollments,progress} = data;
+    void connectStudentEnrollments(user,enrollments);
+    const [,courseId,lessonId] = route.slice(1).split('/');
+    if (courseId) {
+      const course = courses.find(item => item.id === courseId);
+      if (!course || !hasAccess(enrollments.find(item=>item.courseId === courseId))) {
+        main.innerHTML = title('ESPACE ÉTUDIANT','Ce module requiert un accès actif.') +
+          '<div class="container section"><a class="btn" href="#espace">Retour à mes formations</a></div>';
+        return;
+      }
+      const lessons = await backend.getLessons(courseId);
+      if (alive()) renderStudentModule(course, lessons, progress[courseId] || [], lessonId);
+      return;
+    }
+    const enrollmentFor = course => enrollments.find(item => item.courseId === course.id);
+    const owned = courses.filter(course => hasAccess(enrollmentFor(course)));
+    const discover = courses.filter(course => !hasAccess(enrollmentFor(course)));
+    const cardsFor = list => list.map(course => studentCard(course,enrollmentFor(course),progress[course.id]?.length || 0)).join('');
+    main.innerHTML = `<section class="container student-dashboard"><div class="student-welcome">
+      <div><p class="eyebrow">Votre espace étudiant</p><h1>Bonjour, <em>${escape(profile.name || user.displayName || 'bienvenue')}.</em></h1>
+      <p>Retrouvez vos formations et reprenez vos leçons à votre rythme.</p></div>
+      <button class="btn outline small" data-logout>Déconnexion</button></div>
+      ${!user.emailVerified ? '<p class="notice">Vérifiez votre adresse e-mail à l’aide du message reçu lors de votre inscription.</p>' : ''}
+      <div class="student-section-title"><h2>Mes formations</h2></div>
+      ${owned.length ? `<div class="student-cards">${cardsFor(owned)}</div>` : '<p class="notice">Vos modules approuvés apparaîtront ici.</p>'}
+      ${discover.length ? `<div class="student-section-title"><h2>Découvrir les formations</h2></div>
+        <div class="student-cards">${cardsFor(discover)}</div>` : ''}
+      </section>`;
+    if (pendingCourse && !modal.open) {
+      const id = pendingCourse;
+      pendingCourse = null;
+      void enroll(id);
+    }
+  } catch (error) {
+    if (!alive()) return;
+    main.innerHTML = title('ESPACE ÉTUDIANT','Votre espace est indisponible.') +
+      `<div class="container section"><p class="error">${errorMessage(error)}</p><button class="btn" data-refresh>Réessayer</button></div>`;
+  }
+}
+
+function lessonRows(course, lessons, done, current) {
+  return `<ol class="student-lessons">${lessons.map((lesson,index)=>{
+    const name = `<span class="student-lesson-number">${String(index+1).padStart(2,'0')}</span><span class="student-lesson-title"><strong>${escape(lesson.title)}</strong>
+      <small>${escape(lesson.duration || (playable(lesson) ? 'Vidéo' : 'À venir'))}${done.includes(lesson.id) ? ' · Terminée' : ''}</small></span>`;
+    return `<li>${playable(lesson)
+      ? `<a href="${lessonLink(course.id,lesson)}"${lesson.id===current ? ' aria-current="page"' : ''}>${name}<span aria-hidden="true">▶</span></a>`
+      : `<span class="student-lesson-unavailable">${name}</span>`}</li>`;
+  }).join('')}</ol>`;
+}
+
+function renderStudentModule(course, lessons, done, encodedId) {
+  const back = '<a class="text-link" href="#espace">← Mes formations</a>';
+  if (!encodedId) {
+    document.title = `${course.title} — Mon espace`;
+    main.innerHTML = `<div class="container learning-page">${back}<div class="module-hero">
+      <div><p class="eyebrow">Module ${course.number}</p><h1>${course.title}</h1><p>${course.short}</p>
+      <p class="student-metadata"><strong>${lessons.length} leçons</strong><span>${courseDuration(course)}</span></p></div>
+      <img src="${studentPhoto(course)}" alt="Création Dulces Victoria" width="480" height="320"></div>
+      <h2>Leçons du module</h2>${lessons.length ? lessonRows(course,lessons,done) : '<p class="notice">Les leçons apparaîtront ici après leur publication.</p>'}</div>`;
+    return;
+  }
+  let id;
+  try { id = decodeURIComponent(encodedId); } catch { id = ''; }
+  const selected = lessons.find(lesson => lesson.id === id && playable(lesson));
+  const moduleBack = `<a class="text-link" href="#espace/${course.id}">← Toutes les leçons</a>`;
+  if (!selected) {
+    main.innerHTML = title('ESPACE ÉTUDIANT','Leçon indisponible.') + `<div class="container section">${moduleBack}</div>`;
+    return;
+  }
+  document.title = `${selected.title} — ${course.title}`;
+  const next = lessons.slice(lessons.indexOf(selected)+1).find(playable);
+  main.innerHTML = `<div class="container learning-page">${moduleBack}
+    <div class="watch-layout"><section class="watch-main">
+    <div id="player" class="watch-player"><p role="status">Chargement de la vidéo…</p></div>
+    <p class="eyebrow">Module ${course.number} · ${escape(selected.duration || 'Vidéo')}</p>
+    <h1>${escape(selected.title)}</h1><p class="meta">${course.title}</p>
+    <div class="watch-actions"><label class="watch-progress"><input id="lesson-completed" type="checkbox" ${done.includes(id) ? 'checked' : ''}> Marquer cette leçon comme terminée</label>
+    ${next ? `<a class="btn outline small" href="${lessonLink(course.id,next)}">Leçon suivante →</a>` : ''}</div></section>
+    <aside class="watch-playlist"><h2>Leçons du module</h2>${lessonRows(course,lessons,done,id)}</aside></div></div>`;
+  const checkbox = $('#lesson-completed');
+  checkbox.onchange = async () => {
+    checkbox.disabled = true;
+    try {
+      await backend.saveProgress(course.id,id,checkbox.checked);
+      toast('Progression enregistrée.');
+    } catch (error) {
+      checkbox.checked = !checkbox.checked;
+      toast(errorMessage(error));
+    } finally { checkbox.disabled = false; }
+  };
+  const panel = $('#player');
+  void playLesson(course.id,selected,panel).catch(error => {
+    if (!panel.isConnected) return;
+    panel.innerHTML = `<p class="error">${errorMessage(error)}</p><button class="btn outline small" data-refresh>Réessayer</button>`;
+  });
+}
+
+let activeHls, videoRefreshTimer;
+function clearPlayer() {
+  activeHls?.destroy();
+  activeHls = null;
+  clearTimeout(videoRefreshTimer);
+}
+async function playLesson(courseId, lesson, panel) {
+  const token = await backend.getLessonVideo(courseId,lesson.id);
+  if (!panel.isConnected) return;
+  panel.innerHTML = `<div class="video-frame"><video controls controlsList="nodownload" playsinline preload="metadata"></video>
+    <span class="video-watermark" aria-hidden="true">${escape(token.watermark || 'DULCES VICTORIA')}</span></div><p id="video-feedback" role="status"></p>`;
+  const video = panel.querySelector('video');
+  const feedback = panel.querySelector('#video-feedback');
+  async function attach(value, resume = 0, playing = false) {
+    if (!video.isConnected) return;
+    if (resume || playing) video.addEventListener('loadedmetadata',() => {
+      if (resume) video.currentTime = resume;
+      if (playing) void video.play().catch(()=>{});
+    },{once:true});
+    if (value.type === 'hls' && !video.canPlayType('application/vnd.apple.mpegurl')) {
+      const {default:Hls} = await import('https://cdn.jsdelivr.net/npm/hls.js@1.6.15/+esm');
+      if (!video.isConnected) return;
+      if (!Hls.isSupported()) throw new Error('Lecture vidéo non prise en charge');
+      activeHls?.destroy();
+      activeHls = new Hls();
+      activeHls.on(Hls.Events.ERROR, (_event, details) => {
+        if (details.fatal) feedback.textContent = 'La vidéo ne peut pas être lue. Réessayez.';
+      });
+      activeHls.loadSource(value.url);
+      activeHls.attachMedia(video);
+    } else video.src = value.url;
+    const expiry = typeof value.expiresAt === 'number' ? value.expiresAt : Date.parse(value.expiresAt);
+    videoRefreshTimer = setTimeout(async () => {
+      try {
+        const renewed = await backend.getLessonVideo(courseId,lesson.id);
+        await attach(renewed,video.currentTime,!video.paused);
+      } catch { feedback.textContent = 'Votre session de lecture a expiré. Rouvrez la leçon pour continuer.'; }
+    }, Number.isFinite(expiry) ? Math.max(30000,expiry-Date.now()-60000) : 720000);
+  }
+  video.onerror = () => { feedback.textContent = 'La vidéo ne peut pas être lue. Réessayez.'; };
+  await attach(token);
+}
+let pendingIds = [];
+let stopPending;
+function paintPending() {
+  const label = $('#admin-pending');
+  if (label) label.textContent = pendingIds.length ? `${pendingIds.length} demande(s) en attente` : 'Aucune nouvelle demande en attente.';
+}
+async function connectPending(user) {
+  stopPending?.();
+  stopPending = undefined;
+  pendingIds = [];
+  if (!user || !admin) return;
+  paintPending();
+  let previous;
+  try {
+    const unsubscribe = await backend.watchPendingEnrollments(ids => {
+      if (currentUser !== user || !admin) return;
+      pendingIds = ids;
+      paintPending();
+      if (ids.some(id => !previous?.has(id))) {
+        toast('Demandes d’accès en attente. Ouvrez le tableau de bord.');
+        if (previous && globalThis.Notification?.permission==='granted') {
+          try {
+            const notice = new Notification('Dulces Victoria', {body:'Nouvelle demande d’accès.',tag:'dv-enrollment'});
+            notice.onclick = () => { window.focus(); location.hash='admin'; notice.close(); };
+          } catch { /* The dashboard badge is available on every device. */ }
+        }
+        if (location.hash === '#admin' && !main.contains(document.activeElement)) void adminPage();
+      }
+      previous = new Set(ids);
+    }, error => {
+      console.warn('Demandes indisponibles', error.code);
+      if (currentUser === user) toast('Actualisation des demandes indisponible. Utilisez le bouton Actualiser.');
+    });
+    if (currentUser === user && admin) stopPending = unsubscribe;
+    else unsubscribe();
+  } catch (error) { console.warn('Demandes indisponibles', error.code); }
+}
+function adminGate() {
+  if (authLoading) return '<div class="loading" role="status">Vérification de votre session…</div>';
+  if (adminCheckFailed || !ready) {
+    return title('ADMINISTRATION','Vérification momentanément indisponible.') +
+      '<div class="container section"><button class="btn" data-admin-retry>Réessayer</button></div>';
+  }
+  return title('ADMINISTRATION',currentUser ? 'Accès réservé.' : 'Connexion administrateur') +
+    `<div class="container section"><p>${currentUser ? 'Ce compte ne dispose pas des droits administrateur. Déconnectez-vous pour utiliser votre compte administrateur.' : 'Connectez-vous avec votre compte administrateur Dulces Victoria.'}</p>${currentUser ? '<button class="btn" data-logout>Changer de compte</button>' : '<button class="btn" data-auth="login">Se connecter</button>'}</div>`;
+}
+const profileDate = new Intl.DateTimeFormat('fr-GQ', { dateStyle:'medium', timeZone:'Africa/Malabo' });
+function adminStudentPanel(students) {
+  const sorted = [...students].sort((a, b) =>
+    String(a.name || a.email || '').localeCompare(String(b.name || b.email || ''), 'fr'));
+  return `<section class="panel"><h3>Profils étudiants</h3>
+    <button class="text-link" type="button" data-refresh>Actualiser les profils</button>
+    <form id="admin-grant-module" class="admin-grant">
+      <h4>Attribuer un module par e-mail</h4>
+      <div class="form-grid"><label>Adresse e-mail du compte étudiant
+        <input type="email" name="email" required maxlength="254" autocomplete="off" placeholder="etudiant@exemple.com">
+      </label><label>Module<select name="course" required><option value="">Sélectionner un module</option>
+        ${courses.map(course=>`<option value="${course.id}">${course.title}</option>`).join('')}
+      </select></label></div><button type="submit" class="btn small">Attribuer le module</button><p role="status"></p>
+    </form>
+    ${sorted.length ? sorted.map(({ name, email, status, createdAt }) => {
+      const date = createdAt?.toDate?.();
+      const registered = Number.isFinite(date?.getTime()) ? profileDate.format(date) : 'Date inconnue';
+      const label = status === 'active' ? 'Actif' : status === 'suspended' ? 'Suspendu' : 'Statut inconnu';
+      return `<div class="lesson-row"><div>
+        <strong>${escape(name || 'Profil sans nom')}</strong>
+        <div class="meta">${escape(email || 'Adresse e-mail inconnue')} · ${escape(registered)} · ${label}</div>
+      </div></div>`;
+    }).join('') : '<p>Aucun profil étudiant enregistré.</p>'}
+  </section>`;
+}
+async function adminPage(){if(!currentUser||!admin){main.innerHTML=adminGate();return}const user=currentUser;main.innerHTML='<div class="loading">Chargement de l’administration…</div>';try{const data=await backend.adminGetData();if(location.hash!=='#admin'||currentUser!==user||!admin)return;main.innerHTML=`<div class="container dashboard"><div class="dashboard-head"><h1>Le bureau <em>de l’école.</em></h1><a href="#espace" class="btn outline small">Espace étudiant</a></div><div class="panel" id="demandes"><h3>Demandes & accès</h3><p id="admin-pending" role="status"></p><button type="button" class="text-link" id="enable-admin-notifications">Activer les alertes du navigateur</button> <button class="text-link" type="button" data-refresh>Actualiser les demandes</button><p>Contrôlez le module demandé, puis cliquez sur Autoriser. L’accès est manuel et aucun règlement n’est demandé sur le site.</p>${data.enrollments?.length?data.enrollments.map(e=>`<div class="lesson-row"><div><strong>${escape(e.displayName||e.email||e.userId||e.uid)}</strong><div class="meta">${escape(e.email||'')} · ${escape(courses.find(c=>c.id===e.courseId)?.title||e.courseId)} · ${escape(({pending:'En attente',active:'Actif',revoked:'Retiré'})[e.status]||e.status)}</div></div><div class="actions">${e.status!=='active'?`<button class="btn small" data-decision="active" data-id="${escape(e.id)}">Autoriser</button>`:''}${e.status!=='revoked'?`<button class="btn outline small" data-decision="revoked" data-id="${escape(e.id)}">${e.status==='pending'?'Refuser':'Retirer l’accès'}</button>`:''}</div></div>`).join(''):'<p>Aucune demande pour le moment.</p>'}</div>${adminStudentPanel(data.students)}<div class="panel"><h3>Catalogue vidéo</h3><p>Associez les vidéos privées du catalogue initial aux trois modules. Les leçons déjà enregistrées restent en place.</p><button type="button" class="btn small" id="initialize-catalog">Synchroniser les leçons vidéo</button><p role="status" id="catalog-feedback"></p></div><div class="panel"><h3>Publier ou modifier une leçon</h3><p class="meta">Faites d’abord importer et convertir le fichier vidéo sur le serveur privé de l’école. Saisissez ci-dessous l’identifiant de la vidéo généré à l’import, puis enregistrez la leçon. Pour modifier une leçon, reprenez son identifiant de leçon existant.</p><form id="lesson-form"><div class="form-grid"><label>Module<select name="course">${courses.map(c=>`<option value="${c.id}">${c.title}</option>`).join('')}</select></label><label>Identifiant de la leçon<input name="id" required pattern="[a-z0-9-]+" placeholder="ex. genoise-classique" maxlength="80"></label><label>Titre<input name="title" required maxlength="200"></label><label>Partie du programme<input name="module" required maxlength="200"></label><label>Durée<input name="duration" required maxlength="80" placeholder="ex. 12 min"></label><label>Ordre<input name="order" type="number" required min="1" max="999" value="1"></label></div><label>Identifiant de la vidéo<input name="videoAssetId" required pattern="[a-zA-Z0-9_\\-]+" maxlength="128"></label><button class="btn" type="submit">Enregistrer la leçon</button><p role="status" id="admin-feedback"></p></form></div></div>`;const seed = $('#initialize-catalog');
+seed.onclick = async () => {
+  const feedback = $('#catalog-feedback');
+  seed.disabled = true;
+  try {
+    const count = await backend.adminInitializeCatalog(initialCatalog());
+    feedback.textContent = count ? `Catalogue synchronisé. ${count} éléments ajoutés.` : 'Le catalogue est déjà synchronisé.';
+  } catch (error) {
+    feedback.textContent = errorMessage(error);
+  } finally {
+    seed.disabled = false;
+  }
+};
+const grant = $('#admin-grant-module');
+if (grant) grant.onsubmit = async event => {
+  event.preventDefault();
+  const fields = new FormData(grant);
+  const button = grant.querySelector('button');
+  const feedback = grant.querySelector('[role=status]');
+  button.disabled = true;
+  feedback.textContent = 'Attribution en cours…';
+  try {
+    const address = String(fields.get('email')).trim().toLowerCase();
+    const matches = data.students.filter(student => student.email?.trim().toLowerCase() === address);
+    if (matches.length !== 1) {
+      feedback.textContent = matches.length
+        ? 'Plusieurs profils portent cette adresse. Vérifiez les comptes avant d’attribuer le module.'
+        : 'Aucun compte étudiant trouvé. Demandez à l’étudiant de créer un compte avec cette adresse.';
+      return;
+    }
+    await backend.adminGrantEnrollment(matches[0].uid,fields.get('course'),initialCatalog(),address);
+    if (location.hash === '#admin' && currentUser === user) {
+      await adminPage();
+      toast('Module attribué. La formation est disponible dans l’espace étudiant.');
+    }
+  } catch(error) {
+    feedback.textContent = errorMessage(error);
+  } finally { button.disabled = false; }
+};
+paintPending();
+$('#enable-admin-notifications').onclick = async e => {
+  if (!globalThis.Notification) { toast('Les alertes restent visibles dans le tableau de bord sur ce navigateur.'); return; }
+  try {
+    const permission = await Notification.requestPermission();
+    toast(permission === 'granted' ? 'Alertes activées pendant que le tableau de bord est ouvert.' : 'Les alertes restent visibles dans le tableau de bord.');
+  } catch { toast('Les alertes restent visibles dans le tableau de bord.'); }
+};
+$('#lesson-form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('button');b.disabled=true;try{await backend.adminSaveLesson(f.get('course'),{id:f.get('id'),title:f.get('title'),order:Number(f.get('order')),module:f.get('module'),duration:f.get('duration'),videoAssetId:f.get('videoAssetId')});$('#admin-feedback').textContent='Leçon enregistrée.'}catch(err){$('#admin-feedback').textContent=errorMessage(err)}finally{b.disabled=false}}}catch(err){if(location.hash!=='#admin'||currentUser!==user||!admin)return;main.innerHTML=title('ADMINISTRATION','Chargement impossible.')+`<p class="container error">${errorMessage(err)}</p>`}}
+const legal={mentions:['MENTIONS LÉGALES','Informations sur l’éditeur.',`<h2>DULCES VICTORIA</h2><p>Entreprise de pâtisserie représentée par Mme RONINE WAKEU.</p><h2>Informations en cours de validation</h2><p>Dulces Victoria est située en Guinée équatoriale. Les coordonnées figurent sur la <a href="#contact">page Contact</a>. La raison sociale complète, le siège et l’immatriculation restent à confirmer.</p><h2>Hébergement et services</h2><p>Le site principal est hébergé par Hostinger. Il a été conçu par Leaders Marketing Agency. Les comptes, demandes d’accès et contenus pédagogiques utilisent Google Firebase lorsque ces services sont activés.</p><h2>Illustrations</h2><p>La photo de couverture est une illustration générée. Des photos d’illustration proviennent également d’Unsplash.</p>`],confidentialite:['CONFIDENTIALITÉ','Vos données, avec attention.',`<h2>Données nécessaires</h2><p>Lorsque la plateforme est activée, la création de compte utilise votre nom, votre téléphone, votre pays et votre adresse e-mail. Le mot de passe est géré par Firebase Authentication. Les demandes d’inscription, droits d’accès et leçons terminées sont enregistrés pour fournir le service de formation.</p><h2>Accès aux informations</h2><p>Vous accédez aux informations de votre propre compte. L’équipe autorisée de l’école peut examiner les demandes et gérer les accès. Les données sont traitées au moyen de Google Firebase et de l’hébergement Hostinger.</p><h2>Stockage sur votre appareil</h2><p>Firebase peut conserver une session d’authentification sur votre navigateur pour permettre la connexion. Aucun outil publicitaire ni mesure d’audience facultative n’est ajouté à cette version du site. Les images d’illustration sont chargées depuis Unsplash.</p><h2>Vos demandes</h2><p>Pour demander l’accès, la rectification ou la suppression de vos données, consulte la <a href="#contact">page Contact</a>. La durée de conservation et les modalités juridiques complètes restent à valider par DULCES VICTORIA.</p>`],conditions:['CONDITIONS D’ACCÈS','Apprendre dans un cadre clair.',`<h2>Programmes et disponibilité</h2><p>Le site présente trois programmes pour débutants. Les durées, dates d’ouverture, supports et modalités de paiement restent à confirmer par l’école. Un programme affiché ne signifie pas que toutes ses vidéos sont déjà publiées.</p><h2>Compte et accès</h2><p>Chaque apprenant dispose d’un compte personnel. La demande d’inscription est transmise à l’école. L’accès aux contenus nécessite une autorisation de l’équipe et peut être suspendu. Ne partagez pas vos identifiants.</p><h2>Aucun paiement sur cette version</h2><p>Aucun paiement n’est encaissé par le site. Une demande d’inscription ne constitue pas une commande payante. Les modalités de vente, de remboursement et d’accès dans le temps doivent être communiquées et acceptées avant toute vente.</p><h2>Contenus pédagogiques</h2><p>Les vidéos et ressources sont destinées à l’apprentissage personnel de l’utilisateur autorisé. Leur reproduction ou leur diffusion nécessite l’accord du titulaire des droits.</p><h2>Projet professionnel</h2><p>Les formations transmettent des techniques de pâtisserie. Aucun résultat commercial ni revenu n’est garanti. Les conditions complètes seront finalisées par l’éditeur avant l’ouverture commerciale.</p>`]};
+function contact(){
+  return title('CONTACT','Contactez Dulces Victoria.','Guinée équatoriale')+`
+    <section class="container section contact-layout">
+      <div>
+        <h2>Une question sur un gâteau ou un cours ?</h2>
+        <p>Pour une création, indique l’occasion et la date souhaitée. Pour une formation, indique le module qui t’intéresse.</p>
+        <a class="btn" href="https://wa.me/240555250967" target="_blank" rel="noopener noreferrer">Écrire sur WhatsApp</a>
+        <a class="btn outline" href="#formations">Voir les formations</a>
+      </div>
+      <div class="panel contact-panel">
+        <h2>Nos coordonnées</h2>
+        <ul class="contact-links">
+        <li><a href="https://wa.me/240555250967" target="_blank" rel="noopener noreferrer"><strong>WhatsApp</strong><span>+240 555 250 967</span></a></li>
+        <li><a href="https://www.facebook.com/deiciasdevictoria" target="_blank" rel="noopener noreferrer"><strong>Facebook</strong><span>Delicias de Victoria</span></a></li>
+        <li><a href="https://www.tiktok.com/@vicky_shop77" target="_blank" rel="noopener noreferrer"><strong>TikTok</strong><span>@vicky_shop77</span></a></li>
+      </ul>
+      </div>
+    </section>`;
+}
+function renderPage(){if (!studentRoute()) stopWatchingStudent();let route;try{route=decodeURIComponent(location.hash.slice(1)||'accueil')}catch{route='introuvable'};modal.close();clearPlayer();if(studentRoute()){student();if(route==='inscription'&&!authLoading&&!currentUser&&!modal.open)auth('signup');return}if(route==='admin'){adminPage();return}if(route.startsWith('formation/')){const c=courses.find(c=>c.id===route.split('/')[1]);main.innerHTML=c?coursePage(c):title('PAGE INTROUVABLE','Cette formation est introuvable.')+'<div class="container section"><a href="#formations" class="btn">Nos formations →</a></div>';document.title=c?`${c.title} — DULCES VICTORIA`:'DULCES VICTORIA';return}document.title={
+  creations:'Nos créations pâtissières — DULCES VICTORIA',
+  formations:'Formations vidéo de pâtisserie — DULCES VICTORIA',
+  'a-propos':'Notre méthode — DULCES VICTORIA',
+  contact:'Contact — DULCES VICTORIA'
+}[route] || 'DULCES VICTORIA — Pâtisserie et formations vidéo';
+if(route==='accueil')main.innerHTML=home();else if(route==='creations')main.innerHTML=pastryGallery('h1');else if(route==='formations'){main.innerHTML=catalog();filter='all';search=''}else if(route==='a-propos')main.innerHTML=title('L’ÉCOLE DULCES VICTORIA','La passion se transmet.<br><em>Le savoir-faire se construit.</em>','Une école portée par Mme RONINE WAKEU, pour accompagner vos premiers pas dans l’univers de la pâtisserie.')+method()+cta();else if(route==='faq')main.innerHTML=faq();else if(route==='contact')main.innerHTML=contact();else if(legal[route]){const[l,h,t]=legal[route];main.innerHTML=title(l,h)+`<article class="container legal">${t}</article>`}else main.innerHTML=title('PAGE INTROUVABLE','Revenons à l’essentiel.')+'<div class="container section"><a class="btn" href="#accueil">Retour à l’accueil →</a></div>'}
+const cmsLabels = {
+  accueil:'Accueil', creations:'Nos créations', formations:'Formations',
+  'formation/chantilly':'Programme Chantilly', 'formation/creme-au-beurre':'Programme Crème au beurre',
+  'formation/gateaux-en-pot':'Programme Gâteaux en pot', 'a-propos':'Notre méthode',
+  contact:'Contact', faq:'Questions fréquentes', mentions:'Mentions légales',
+  confidentialite:'Confidentialité', conditions:'Conditions d’accès',
+  espace:'Connexion de l’espace étudiant', admin:'En-tête de l’administration',
+  entete:'En-tête du site', 'pied-de-page':'Pied de page', site:'Logo et couleurs'
+};
+const cmsChrome = {
+  entete:document.querySelector('header').innerHTML,
+  'pied-de-page':document.querySelector('footer').innerHTML
+};
+const cmsDescription = document.querySelector('meta[name="description"]')?.content || '';
+const cmsAdminTitle = '<h1>Le bureau <em>de l’école.</em></h1><a href="#espace" class="btn outline small">Espace étudiant</a>';
+const cmsStudentLanding = () => title('ESPACE ÉTUDIANT','Votre savoir-faire<br><em>a son espace.</em>') +
+  '<div class="container section"><div class="panel"><p>Connectez-vous pour retrouver vos demandes d’inscription, vos formations autorisées et votre progression.</p><div class="actions"><button class="btn">Me connecter</button><button class="btn outline">Créer un compte</button></div></div></div>';
+const cmsTemplates = {
+  accueil:home, creations:()=>pastryGallery('h1'), formations:()=>catalog(),
+  'a-propos':()=>title('L’ÉCOLE DULCES VICTORIA','La passion se transmet.<br><em>Le savoir-faire se construit.</em>','Une école portée par Mme RONINE WAKEU, pour accompagner vos premiers pas dans l’univers de la pâtisserie.')+method()+cta(),
+  contact, faq, espace:cmsStudentLanding, admin:()=>cmsAdminTitle
+};
+let publishedSiteContent = null;
+const editedDashboardHeads = new WeakSet();
+function cmsTemplate(route) {
+  if (Object.hasOwn(cmsChrome,route)) return cmsChrome[route];
+  if (route.startsWith('formation/')) {
+    const course = courses.find(c=>route===`formation/${c.id}`);
+    return course ? coursePage(course) : '';
+  }
+  if (Object.hasOwn(cmsTemplates,route)) return cmsTemplates[route]();
+  if (Object.hasOwn(legal,route)) {
+    const [label,heading,body]=legal[route];
+    return title(label,heading)+`<article class="container legal">${body}</article>`;
+  }
+  return '';
+}
+let factsObserver;
+let factsFrame;
+function animateHomeFacts() {
+  factsObserver?.disconnect();
+  cancelAnimationFrame(factsFrame);
+  const section = main.querySelector('.home-facts');
+  if (!section || matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+  const counters = [...section.querySelectorAll('dd')].flatMap(node => {
+    const match = node.textContent.match(/^(.*?)([0-9]{1,3})([^0-9]*)$/);
+    if (!match) return [];
+    const label = node.textContent;
+    const accessible = document.createElement('span');
+    accessible.className = 'visually-hidden';
+    accessible.textContent = label;
+    const display = document.createElement('span');
+    display.setAttribute('aria-hidden','true');
+    display.textContent = label;
+    node.replaceChildren(accessible,display);
+    return [{display,match,label}];
+  });
+  factsObserver = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) {
+      cancelAnimationFrame(factsFrame);
+      section.classList.remove('facts-in-view');
+      for (const {display,label} of counters) display.textContent = label;
+      return;
+    }
+    section.classList.add('facts-in-view');
+    const start = performance.now();
+    const tick = now => {
+      let pending = false;
+      counters.forEach(({display,match:[,prefix,total,suffix],label},index) => {
+        const elapsed = Math.max(0,Math.min((now-start-index*130)/1100,1));
+        const value = Math.round(Number(total)*(1-(1-elapsed)**3));
+        display.textContent = elapsed === 1 ? label : prefix + value + suffix;
+        pending ||= elapsed < 1;
+      });
+      if (pending) factsFrame = requestAnimationFrame(tick);
+    };
+    factsFrame = requestAnimationFrame(tick);
+  },{threshold:.35});
+  factsObserver.observe(section);
+}
+let revealObserver;
+function observeReveals(root = main) {
+  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches
+      || CSS.supports('(animation-timeline: view()) and (animation-range: entry 0% entry 100%)')) return;
+  revealObserver ||= new IntersectionObserver(entries => {
+    for (const {target,isIntersecting} of entries) {
+      if (!isIntersecting) continue;
+      target.classList.add('reveal-arrived');
+      revealObserver.unobserve(target);
+    }
+  }, {rootMargin:'0px 0px -8% 0px'});
+  root.querySelectorAll('.head > *, .creation-card, #catalog > .card, .method > *, .home-countdown-grid > *, .review-layout > *, .course-detail > *, .faq-list > *, .contact-layout > *, .cta .container > *').forEach(target => {
+    if (target.getBoundingClientRect().top < innerHeight * .88) return;
+    target.classList.add('reveal-next');
+    revealObserver.observe(target);
+  });
+}
+
+const navigation = $('#navigation');
+const trainingMenu = $('.training-menu', navigation);
+const trainingSummary = $('summary', trainingMenu);
+const hoverMenu = matchMedia('(min-width: 781px) and (hover: hover) and (pointer: fine)');
+trainingMenu.addEventListener('pointerenter', event => {
+  if (event.pointerType === 'mouse' && hoverMenu.matches) trainingMenu.open = true;
+});
+trainingMenu.addEventListener('pointerleave', () => {
+  if (hoverMenu.matches && !trainingMenu.contains(document.activeElement)) trainingMenu.open = false;
+});
+trainingSummary.addEventListener('click',event => {
+  if (event.detail && hoverMenu.matches && trainingMenu.matches(':hover')) {
+    event.preventDefault();
+    trainingMenu.open = true;
+  }
+});
+trainingMenu.addEventListener('focusout',event => {
+  if (!trainingMenu.contains(event.relatedTarget) && !(hoverMenu.matches && trainingMenu.matches(':hover'))) trainingMenu.open = false;
+});
+document.addEventListener('click',event => {
+  if (event.target.closest('a.skip')) {
+    event.preventDefault();
+    main.focus({preventScroll:true});
+    main.scrollIntoView({behavior:'instant',block:'start'});
+    return;
+  }
+  if (!trainingMenu.contains(event.target) || event.target.closest('.training-menu a')) trainingMenu.open = false;
+});
+document.addEventListener('keydown',event => {
+  if (event.key !== 'Escape' || !trainingMenu.open) return;
+  trainingMenu.open = false;
+  if (trainingMenu.contains(document.activeElement)) trainingSummary.focus();
+});
+
+let showcaseObserver;
+let showcaseFrame;
+let accessObserver;
+
+function setupCreationShowcase() {
+  const windowEl = main.querySelector('.showcase-window');
+  if (!windowEl) return;
+  const section=windowEl.closest('.preview-showcase');
+  const pause=section.querySelector('.preview-pause');
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  const repeat=windowEl.querySelector('.showcase-repeat');
+  const first=repeat.previousElementSibling;
+  const all=section.querySelector('[data-creation-filter="all"]');
+  let paused=false;
+  let lastAction=-Infinity;
+  let previous=0;
+  let position=0;
+  let priorScroll=0;
+  const isLoop=()=>!motion.matches && all.getAttribute('aria-pressed')==='true';
+  function step(direction) {
+    const max=windowEl.scrollWidth-windowEl.clientWidth;
+    const offset=windowEl.scrollLeft;
+    const target=direction>0 && offset>=max-3 ? 0 : direction<0 && offset<=3 ? max : offset+direction*windowEl.clientWidth*.75;
+    windowEl.scrollTo({left:target,behavior:motion.matches?'instant':'smooth'});
+  }
+  section.querySelectorAll('[data-gallery-step]').forEach(button=>button.addEventListener('click',()=>{
+    lastAction=performance.now();
+    step(Number(button.dataset.galleryStep));
+  }));
+  for (const type of ['pointerdown','pointerup','pointercancel','wheel','keydown']) {
+    windowEl.addEventListener(type,()=>{lastAction=performance.now();},{passive:true});
+  }
+  pause.hidden=motion.matches;
+  pause.addEventListener('click',()=>{
+    paused=!paused;
+    previous=0;
+    pause.textContent=paused?'Reprendre le défilement':'Mettre le défilement en pause';
+  });
+  function frame(now) {
+    if (isLoop() && !paused && !document.hidden && !modal.open && !windowEl.matches(':focus-within') && now-lastAction>1700) {
+      const current=windowEl.scrollLeft;
+      const loopWidth=repeat.offsetLeft-first.offsetLeft;
+      if (!previous || current!==priorScroll) position=current;
+      if (previous && loopWidth>0) {
+        position=(position+Math.min(now-previous,50)*.085)%loopWidth;
+        windowEl.scrollLeft=position;
+      }
+      priorScroll=windowEl.scrollLeft;
+      previous=now;
+    } else previous=0;
+    showcaseFrame=requestAnimationFrame(frame);
+  }
+  if (!('IntersectionObserver' in window)) { showcaseFrame=requestAnimationFrame(frame);return; }
+  showcaseObserver=new IntersectionObserver(([entry])=>{
+    cancelAnimationFrame(showcaseFrame);
+    previous=0;
+    if (entry.isIntersecting) showcaseFrame=requestAnimationFrame(frame);
+  },{threshold:.15});
+  showcaseObserver.observe(windowEl);
+}
+
+function setupMobileCourseAccess() {
+  const bar=main.querySelector('.mobile-course-access');
+  const preview=main.querySelector('.course-preview');
+  const checkout=main.querySelector('.course-enroll');
+  if (!bar || !preview || !checkout || !('IntersectionObserver' in window)) return;
+  accessObserver=new IntersectionObserver(()=>{
+    const afterPreview=preview.getBoundingClientRect().bottom<=0;
+    const checkoutBounds=checkout.getBoundingClientRect();
+    bar.hidden=!afterPreview || (checkoutBounds.bottom>0 && checkoutBounds.top<innerHeight);
+  });
+  accessObserver.observe(preview);
+  accessObserver.observe(checkout);
+}
+
+main.addEventListener('click',event=>{
+  const filterButton=event.target.closest('[data-creation-filter]');
+  if (filterButton) {
+    const target=document.getElementById(filterButton.getAttribute('aria-controls'));
+    const ids=creationCategories.find(([key])=>key===filterButton.dataset.creationFilter)?.[2];
+    filterButton.parentElement.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed', String(button===filterButton)));
+    target.querySelectorAll('[data-creation-item]').forEach(item=>{item.hidden=Boolean(ids && !ids.includes(item.dataset.creationItem));});
+    target.scrollLeft=0;
+    return;
+  }
+  const galleryButton=event.target.closest('[data-creation-preview]');
+  if (galleryButton && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    showCreation(galleryButton.dataset.creationPreview);
+    return;
+  }
+  if (event.target.closest('[data-view-program]')) {
+    const heading=document.getElementById('course-program-title');
+    heading.focus({preventScroll:true});
+    heading.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  }
+});
+
+function render() {
+  cancelAnimationFrame(showcaseFrame);
+  showcaseObserver?.disconnect();
+  accessObserver?.disconnect();
+  revealObserver?.disconnect();
+  const page = location.hash || '#accueil';
+  trainingMenu.classList.toggle('training-current', page === '#formations' || page.startsWith('#formation/'));
+  navigation.querySelectorAll('a').forEach(link => {
+    if (link.hash === page) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  });
+  if (location.hash === '#admin-contenu') {
+    modal.close();
+    clearPlayer();
+    document.title = 'Éditeur du site — DULCES VICTORIA';
+    if (!currentUser || !admin) {
+      main.innerHTML = adminGate();
+      return;
+    }
+    main.innerHTML = '<div class="container dashboard"><div class="dashboard-head"><h1>Contenu du site</h1><a class="btn outline small" href="#admin">Retour à l’administration</a></div><section class="panel" id="site-editor"></section></div>';
+    const editorUser = currentUser;
+    void mountSiteEditor($('#site-editor'), {
+      labels:cmsLabels, template:cmsTemplate,
+      allowed:()=>currentUser===editorUser && admin && location.hash==='#admin-contenu',
+      load:backend.loadSiteEditor, save:backend.saveSiteEditor
+    });
+    return;
+  }
+  const meta = document.querySelector('meta[name="description"]');
+  if (meta) meta.content = cmsDescription;
+  renderPage();
+  const route = location.hash.slice(1) || 'accueil';
+  if (Object.hasOwn(cmsLabels,route) && !Object.hasOwn(cmsChrome,route) && route!=='admin' && route!=='site' &&
+    (route!=='espace' || (!authLoading && !currentUser))) applyEditorialPage(main,publishedSiteContent,route);
+  animateHomeFacts();
+  observeReveals();
+  setupCreationShowcase();
+  setupMobileCourseAccess();
+}
+new MutationObserver(()=>{
+  if (location.hash!=='#admin' || !currentUser || !admin) return;
+  const heading=$('.dashboard-head',main);
+  if (!heading || editedDashboardHeads.has(heading)) return;
+  editedDashboardHeads.add(heading);
+  applyEditorialPage(heading,publishedSiteContent,'admin');
+  const link=document.createElement('a');
+  link.href='#admin-contenu';
+  link.className='btn small';
+  link.textContent='Éditer le site';
+  heading.append(link);
+}).observe(main,{childList:true,subtree:true});
+void backend.watchSiteContent(data=>{
+  publishedSiteContent=data;
+  applyGlobalContent(data);
+  if (studentRoute() || /^#(?:admin|admin-contenu)$/.test(location.hash)) return;
+  render();
+}).catch(()=>{});
+setInterval(()=>{
+  const countdown = main.querySelector('[data-home-countdown]:not([hidden])');
+  if (countdown) updateCountdown(countdown);
+}, 1000);
+function applyFilters(){const results=courses.filter(c=>(filter==='all'||c.category===filter)&&`${c.title} ${c.short} ${c.groups.flat(2).join(' ')}`.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(search.normalize('NFD').replace(/[\u0300-\u036f]/g,'')));$('#catalog').innerHTML=results.length?results.map(card).join(''):'<p class="empty" role="status">Aucune formation ne correspond à votre recherche.</p>';observeReveals($('#catalog'))}
+document.addEventListener('click',async e=>{if(e.target.closest('[data-admin-retry]')){location.reload();return}const authButton=e.target.closest('[data-auth]');if(authButton){auth(authButton.dataset.auth);return}const en=e.target.closest('[data-enroll]');if(en){enroll(en.dataset.enroll);return}if(e.target.closest('[data-logout]')){try{await backend.logout();toast('Vous êtes déconnecté.')}catch(err){toast(errorMessage(err))}return}const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>{x.classList.toggle('active',x===f);x.setAttribute('aria-pressed',String(x===f))});applyFilters();return}if(e.target.closest('[data-refresh]'))render();const d=e.target.closest('[data-decision]');if(d){if(d.dataset.decision==='revoked'&&!confirm('Confirmer le retrait ou le refus de cet accès ?'))return;d.disabled=true;try{await backend.adminUpdateEnrollment(d.dataset.id,d.dataset.decision,initialCatalog());await adminPage();toast('Accès mis à jour.')}catch(err){toast(errorMessage(err));d.disabled=false}}});document.addEventListener('input',e=>{if(e.target.matches('.search')){search=e.target.value.toLocaleLowerCase('fr');applyFilters()}});
+$('.menu').onclick=()=>{trainingMenu.open=false;const expanded=$('.menu').getAttribute('aria-expanded')==='true';$('.menu').setAttribute('aria-expanded',String(!expanded));$('.menu').setAttribute('aria-label',expanded?'Ouvrir le menu':'Fermer le menu');$('#navigation').classList.toggle('open',!expanded)};$('#account').onclick=()=>{if(currentUser)location.hash='espace';else auth('login')};window.addEventListener('hashchange',()=>{trainingMenu.open=false;$('#navigation').classList.remove('open');$('.menu').setAttribute('aria-expanded','false');$('.menu').setAttribute('aria-label','Ouvrir le menu');render();window.scrollTo(0,0);main.focus({preventScroll:true})});$('#year').textContent=new Date().getFullYear();render();
+try {
+  ready = await backend.backendReady();
+  if (ready) {
+    await backend.watchAuth((user, meta = {}) => {
+      authLoading = false;
+      if (currentUser !== user) stopWatchingStudent();
+      currentUser = user;
+      admin = Boolean(meta.isAdmin);
+      adminCheckFailed = Boolean(meta.adminCheckFailed);
+      void connectPending(user);
+          $('#account').textContent = user ? 'Mon espace ↗' : 'Connexion ↗';
+      if (studentRoute() || ['#admin','#admin-contenu','#contact'].includes(location.hash)) render();
+    });
+  }
+} catch (error) {
+  console.error('Backend unavailable:', error?.code || error?.message);
+  ready = false;
+}
+if (!ready) {
+  authLoading = false;
+  if (studentRoute() || ['#admin','#admin-contenu'].includes(location.hash)) render();
+}

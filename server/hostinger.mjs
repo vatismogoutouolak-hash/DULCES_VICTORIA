@@ -7,13 +7,21 @@ import config from '../api/config.js';
 import video from '../api/video.js';
 import stream from '../api/stream.js';
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-// Deliberate public allowlist: never serve source, environment, credentials or videos.
-const PUBLIC=new Map([['/','index.html'],['/index.html','index.html'],['/app.js','app.js'],['/backend.js','backend.js'],['/style.css','style.css'],['/robots.txt','robots.txt']]);
-const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',txt:'text/plain; charset=utf-8'};
+// Public assets and explicitly exported introductory clips only.
+const PUBLIC=new Map([['/','index.html'],['/index.html','index.html'],['/app.js','app.js'],['/opening.js','opening.js'],['/backend.js','backend.js'],['/site-editor.js','site-editor.js'],['/style.css','style.css'],['/robots.txt','robots.txt'],['/cover.webp','cover.webp'],['/cover-mobile.webp','cover-mobile.webp'],['/logo-dulces-victoria.webp','logo-dulces-victoria.webp'],['/icone-dulces-victoria.webp','icone-dulces-victoria.webp']]);
+const CREATION_PHOTO = /^\/creations\/(?:gateau-(?:00(?:27|28|30|31|36|39|40|41|43|44|45|48)|atelier-piece-florale|noeud-ivoire)|(?:gateau|apercu)-(?:bouquet-rose|licorne-doree|desserts-en-pot|pots-chocolat|piece-florale|ruban-rouge|rose-et-bleu|petites-voitures))\.webp$/;
+const PUBLIC_INTRO = /^\/intros\/(chantilly|creme-au-beurre|gateaux-en-pot)\.mp4$/;
+const LEGACY = new Map([
+  ['/inscription.html','#inscription'], ['/espace.html','#espace'], ['/administration.html','#admin'],
+  ['/formations.html','#formations'], ['/creations.html','#creations'], ['/ecole.html','#a-propos'], ['/aide.html','#faq'],
+  ['/formation-chantilly.html','#formation/chantilly'], ['/formation-creme-au-beurre.html','#formation/creme-au-beurre'],
+  ['/formation-gateaux-en-pot.html','#formation/gateaux-en-pot']
+]);
+const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',txt:'text/plain; charset=utf-8',webp:'image/webp'};
 const SECURITY={
   'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'strict-origin-when-cross-origin',
   'Permissions-Policy':'camera=(), microphone=(), geolocation=()',
-  'Content-Security-Policy':"default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://images.unsplash.com https://lh3.googleusercontent.com; connect-src 'self' https://cdn.jsdelivr.net https://*.googleapis.com https://*.firebaseio.com https://*.firebasestorage.app https://*.appspot.com; frame-src https://*.firebaseapp.com https://accounts.google.com; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+  'Content-Security-Policy':"default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://cdn.jsdelivr.net https://*.googleapis.com https://*.firebaseio.com https://*.firebasestorage.app https://*.appspot.com; frame-src https://*.firebaseapp.com https://accounts.google.com; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
 };
 function adapter(res){
   res.status=code=>{res.statusCode=code;return res;};
@@ -50,6 +58,42 @@ async function parseJSON(req){
   for await(const chunk of req){size+=chunk.length;if(size>16384)throw Object.assign(new Error('Corps trop volumineux.'),{status:413});chunks.push(chunk);}
   try{const value=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(!value || typeof value!=='object' || Array.isArray(value))throw new Error();return value;}catch{throw Object.assign(new Error('JSON invalide.'),{status:400});}
 }
+async function serveIntro(req,res,name) {
+  if (process.env.VIDEO_STORAGE !== 'local' || !process.env.VIDEO_ROOT) return res.status(404).end();
+  const videoRoot=await realpath(process.env.VIDEO_ROOT);
+  const directory=resolve(videoRoot,'public-intros');
+  const file=resolve(directory,name+'.mp4');
+  // An exported preview must be a regular file at its exact path, never a symlink to a lesson.
+  if (await realpath(file)!==file) return res.status(404).end();
+  const {size}=await stat(file).then(info=>info.isFile()?info:{size:0});
+  if (!size) return res.status(404).end();
+  let start=0,end=size-1;
+  const partial=Boolean(req.headers.range);
+  if (partial) {
+    const range=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+    if (range?.[1]) {
+      start=Number(range[1]);
+      if (range[2]) end=Math.min(end,Number(range[2]));
+    } else if (range?.[2] && Number(range[2])>0) {
+      start=Math.max(0,size-Number(range[2]));
+    } else start=size;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start>=size || end<start) {
+      res.setHeader('Content-Range',`bytes */${size}`);
+      return res.status(416).end();
+    }
+    res.setHeader('Content-Range',`bytes ${start}-${end}/${size}`);
+  }
+  res.status(partial?206:200);
+  res.setHeader('Content-Type','video/mp4');
+  res.setHeader('Accept-Ranges','bytes');
+  res.setHeader('Content-Length',end-start+1);
+  res.setHeader('Cache-Control','public, max-age=3600');
+  if (req.method==='HEAD') return res.end();
+  const source=createReadStream(file,{start,end});
+  res.on('close',()=>source.destroy());
+  source.on('error',()=>res.destroy());
+  source.pipe(res);
+}
 export function createServer({publicRoot=resolve(ROOT,'public')}={}){
   const allow=limiter();
   const server=http.createServer(async(req,res)=>{
@@ -75,12 +119,15 @@ export function createServer({publicRoot=resolve(ROOT,'public')}={}){
         return res.status(404).end();
       }
       if(!['GET','HEAD'].includes(req.method)){res.setHeader('Allow','GET, HEAD');return res.status(405).end();}
-      const name=PUBLIC.get(path);if(!name)return res.status(404).end();
+      const intro=PUBLIC_INTRO.exec(path);
+      if(intro)return await serveIntro(req,res,intro[1]);
+      if(LEGACY.has(path)){res.setHeader('Location', '/' + LEGACY.get(path));return res.status(302).end();}
+      const name=PUBLIC.get(path) ?? (CREATION_PHOTO.test(path) ? path.slice(1) : null);if(!name)return res.status(404).end();
       const root=await realpath(publicRoot),file=await realpath(resolve(root,name)),rel=relative(root,file);
       if(!rel || rel.startsWith(`..${sep}`)||rel==='..'||isAbsolute(rel))return res.status(404).end();
       const info=await stat(file);if(!info.isFile())return res.status(404).end();
       res.setHeader('Content-Type',TYPES[name.split('.').pop()]||'application/octet-stream');
-      res.setHeader('Content-Length',info.size);res.setHeader('Cache-Control','no-cache');
+      res.setHeader('Content-Length',info.size);res.setHeader('Cache-Control',name.endsWith('.webp')?'public, max-age=86400':'no-cache');
       if(req.method==='HEAD')return res.end();
       const source=createReadStream(file);res.on('close',()=>source.destroy());source.on('error',()=>res.destroy());source.pipe(res);
     }catch(error){
