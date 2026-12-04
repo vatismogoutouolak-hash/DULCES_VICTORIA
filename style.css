@@ -828,9 +828,11 @@ html.brand-opening-reveal .brand-opening { animation-play-state: running; }
 .creation-filters { margin-bottom:18px; }
 .creation-filters .filter[aria-pressed="true"] { color:#fff; background:var(--ink); border-color:var(--ink); }
 .creation-card[hidden], .preview-showcase-track figure[hidden], .mobile-course-access[hidden] { display:none; }
-.showcase-window { scroll-snap-type:x proximity; }
+.showcase-window { scroll-behavior:auto; }
 .preview-showcase-track { padding-inline:max(16px,calc((100vw - 1150px)/2)); }
-.preview-showcase-track figure { scroll-snap-align:start; }
+.preview-showcase-track { position:relative; }
+.preview-showcase:has([data-creation-filter]:not([data-creation-filter="all"])[aria-pressed="true"]) .showcase-repeat { display:none; }
+@media(prefers-reduced-motion:reduce) { .preview-showcase-track .showcase-repeat { display:none; } }
 .preview-showcase-track button { display:block; width:100%; border:0; padding:0; background:none; color:inherit; font-weight:650; cursor:pointer; }
 .preview-showcase-track button span { display:block; margin-top:6px; }
 .showcase-controls { margin-top:16px; justify-content:center; }

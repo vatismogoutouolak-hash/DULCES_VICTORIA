@@ -201,10 +201,10 @@ function pastryGallery(headingTag = 'h2'){
 }
 
 function showcase() {
-  const selection = [0, 1, 2, 5, 7, 8, 9, 3].map(index => creations[index]);
-  const tiles = selection.map(([id,name]) => `<figure data-creation-item="${id}">
+  const thumbnails = new Set(['bouquet-rose','licorne-doree','desserts-en-pot','piece-florale','ruban-rouge','rose-et-bleu','petites-voitures','pots-chocolat']);
+  const tiles = creations.map(([id,name]) => `<figure data-creation-item="${id}">
     <button type="button" data-creation-preview="${id}">
-      <img src="/creations/apercu-${id}.webp" alt="" width="210" height="204" loading="lazy" decoding="async">
+      <img src="/creations/${thumbnails.has(id)?'apercu':'gateau'}-${id}.webp" alt="" width="210" height="204" loading="lazy" decoding="async">
       <span>${escape(name)}</span>
     </button></figure>`).join('');
   return `<section class="preview-showcase" aria-labelledby="showcase-title">
@@ -214,7 +214,7 @@ function showcase() {
     </div>
     <div class="container">${creationFilters('creations-strip')}</div>
     <div class="showcase-window" id="creations-strip" tabindex="0" aria-label="Photos des créations">
-      <div class="preview-showcase-track"><div>${tiles}</div></div>
+      <div class="preview-showcase-track"><div>${tiles}</div><div class="showcase-repeat" aria-hidden="true" data-cms-exclude>${tiles.replaceAll('<button type="button"','<button type="button" tabindex="-1"')}</div></div>
     </div>
     <div class="container showcase-controls" data-cms-exclude>
       <button class="btn outline small" type="button" data-gallery-step="-1" aria-controls="creations-strip" aria-label="Créations précédentes">←</button>
@@ -925,7 +925,7 @@ document.addEventListener('keydown',event => {
 });
 
 let showcaseObserver;
-let showcaseTimer;
+let showcaseFrame;
 let accessObserver;
 
 function setupCreationShowcase() {
@@ -934,34 +934,55 @@ function setupCreationShowcase() {
   const section=windowEl.closest('.preview-showcase');
   const pause=section.querySelector('.preview-pause');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  let visible=false;
+  const repeat=windowEl.querySelector('.showcase-repeat');
+  const first=repeat.previousElementSibling;
+  const all=section.querySelector('[data-creation-filter="all"]');
   let paused=false;
-  let lastAction=0;
+  let lastAction=-Infinity;
+  let previous=0;
+  let position=0;
+  let priorScroll=0;
+  const isLoop=()=>!motion.matches && all.getAttribute('aria-pressed')==='true';
   function step(direction) {
     const max=windowEl.scrollWidth-windowEl.clientWidth;
-    const number=windowEl.scrollLeft;
-    const target=direction>0 && number>=max-3 ? 0 : direction<0 && number<=3 ? max : number+direction*windowEl.clientWidth*.75;
+    const offset=windowEl.scrollLeft;
+    const target=direction>0 && offset>=max-3 ? 0 : direction<0 && offset<=3 ? max : offset+direction*windowEl.clientWidth*.75;
     windowEl.scrollTo({left:target,behavior:motion.matches?'instant':'smooth'});
   }
   section.querySelectorAll('[data-gallery-step]').forEach(button=>button.addEventListener('click',()=>{
-    lastAction=Date.now();
+    lastAction=performance.now();
     step(Number(button.dataset.galleryStep));
   }));
-  windowEl.addEventListener('pointerdown',()=>{lastAction=Date.now();});
-  windowEl.addEventListener('wheel',()=>{lastAction=Date.now();},{passive:true});
-  if (!('IntersectionObserver' in window)) return;
+  for (const type of ['pointerdown','pointerup','pointercancel','wheel','keydown']) {
+    windowEl.addEventListener(type,()=>{lastAction=performance.now();},{passive:true});
+  }
   pause.hidden=motion.matches;
   pause.addEventListener('click',()=>{
     paused=!paused;
+    previous=0;
     pause.textContent=paused?'Reprendre le défilement':'Mettre le défilement en pause';
   });
-  showcaseObserver=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;},{threshold:.25});
+  function frame(now) {
+    if (isLoop() && !paused && !document.hidden && !modal.open && !windowEl.matches(':focus-within') && now-lastAction>1700) {
+      const current=windowEl.scrollLeft;
+      const loopWidth=repeat.offsetLeft-first.offsetLeft;
+      if (!previous || current!==priorScroll) position=current;
+      if (previous && loopWidth>0) {
+        position=(position+Math.min(now-previous,50)*.085)%loopWidth;
+        windowEl.scrollLeft=position;
+      }
+      priorScroll=windowEl.scrollLeft;
+      previous=now;
+    } else previous=0;
+    showcaseFrame=requestAnimationFrame(frame);
+  }
+  if (!('IntersectionObserver' in window)) { showcaseFrame=requestAnimationFrame(frame);return; }
+  showcaseObserver=new IntersectionObserver(([entry])=>{
+    cancelAnimationFrame(showcaseFrame);
+    previous=0;
+    if (entry.isIntersecting) showcaseFrame=requestAnimationFrame(frame);
+  },{threshold:.15});
   showcaseObserver.observe(windowEl);
-  showcaseTimer=setInterval(()=>{
-    if (visible && !paused && !document.hidden && !modal.open && !motion.matches &&
-        !windowEl.matches(':hover,:focus-within') && Date.now()-lastAction>7000 &&
-        section.querySelector('[data-creation-filter="all"]').getAttribute('aria-pressed')==='true') step(1);
-  },4600);
 }
 
 function setupMobileCourseAccess() {
@@ -1002,7 +1023,7 @@ main.addEventListener('click',event=>{
 });
 
 function render() {
-  clearInterval(showcaseTimer);
+  cancelAnimationFrame(showcaseFrame);
   showcaseObserver?.disconnect();
   accessObserver?.disconnect();
   revealObserver?.disconnect();
