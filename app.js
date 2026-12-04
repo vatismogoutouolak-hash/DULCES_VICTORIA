@@ -968,7 +968,7 @@ function setupCreationShowcase() {
       const loopWidth=repeat.offsetLeft-first.offsetLeft;
       if (!previous || current!==priorScroll) position=current;
       if (previous && loopWidth>0) {
-        position=(position+Math.min(now-previous,50)*.085)%loopWidth;
+        position=(position+Math.min(now-previous,50)*.07)%loopWidth;
         windowEl.scrollLeft=position;
       }
       priorScroll=windowEl.scrollLeft;
