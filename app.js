@@ -188,6 +188,7 @@ function showcase() {
   </section>`;
 }
 function home(){
+  const reviews=courses.flatMap(course=>readStudentReviews(courseReviewData(course).reviews).slice(0,2));
   return `<section class="cover-hero" aria-labelledby="cover-title">
     <picture class="cover-image">
       <source media="(max-width: 700px)" srcset="/cover-mobile.webp">
@@ -210,7 +211,6 @@ function home(){
       <div><dt>Vidéos de formation</dt><dd>24 leçons</dd></div>
     </dl>
   </section>
-  ${showcase()}
   <div class="pastry-training preview-featured">${catalog(true)}</div>
   <section class="home-countdown" aria-labelledby="countdown-title" data-home-countdown hidden>
     <div class="container home-countdown-grid">
@@ -231,14 +231,11 @@ function home(){
     </div>
   </section>
   <section class="container section" aria-labelledby="testimonials-title">
-    <div class="head"><div><p class="eyebrow">Témoignages</p><h2 id="testimonials-title">Ce que disent nos clients et nos étudiants</h2></div></div>
-    <p>Les avis recueillis avec l’accord de leurs auteurs seront publiés dans cette rubrique.</p>
-    <div class="review-layout">
-      <article class="panel"><h3>Vos commandes de pâtisserie</h3><p>Racontez-nous votre occasion et partagez vos retours sur la création, la présentation et la dégustation.</p></article>
-      <article class="panel"><h3>Votre expérience en formation</h3><p>Dites-nous quel module vous avez suivi et quelles recettes ou techniques vous avez pu reproduire.</p></article>
-    </div>
+    <div class="head"><div><p class="eyebrow">Témoignages</p><h2 id="testimonials-title">Ce que disent nos étudiants</h2></div></div>
+    ${reviews.length ? `<div class="student-reviews-grid" data-cms-exclude>${reviews.map(review=>studentReview(review)).join('')}</div>` : `<p>Dites-nous quel module vous avez suivi et quelles recettes ou techniques vous avez pu reproduire.</p>`}
     <a class="btn outline" href="#contact">Partager mon expérience</a>
-  </section>`;
+  </section>
+  ${showcase()}`;
 }
 function method(){return `<section class="method"><img src="${photo('photo-1488477181946-6428a0291777',1100)}" loading="lazy" width="1000" height="1000" alt="Dessert aux fruits et à la crème"><div class="method-copy"><p class="eyebrow">LA MÉTHODE DULCES VICTORIA</p><h2>Apprenez le geste.<br><em>Comprenez le résultat.</em></h2><p>Une approche progressive pour acquérir des bases utiles, travailler les textures et réaliser vos propres créations.</p><div class="steps">${[['01','Des fondations solides','Génoises, chantilly, crèmes : commencez par les préparations essentielles.'],['02','Des gestes à pratiquer','Reproduisez les techniques et entraînez-vous à votre rythme.'],['03','Vos créations prennent forme','Du gâteau d’anniversaire aux biscuits, construisez votre répertoire gourmand.']].map(x=>`<div class="step"><b>${x[0]}</b><div><strong>${x[1]}</strong><p>${x[2]}</p></div></div>`).join('')}</div><a href="#formations" class="btn light">Trouver mon module →</a></div></section>`}
 function cta(){return `<section class="cta"><div class="container"><div><h2>Votre prochaine création<br><em>commence ici.</em></h2><p>Découvrez le programme qui vous ressemble.</p></div><a class="btn" href="#formations">Choisir ma formation ↗</a></div></section>`}
