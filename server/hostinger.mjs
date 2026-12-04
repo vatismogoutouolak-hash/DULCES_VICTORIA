@@ -9,6 +9,7 @@ import stream from '../api/stream.js';
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 // Deliberate public allowlist: never serve source, environment, credentials or videos.
 const PUBLIC=new Map([['/','index.html'],['/index.html','index.html'],['/app.js','app.js'],['/opening.js','opening.js'],['/backend.js','backend.js'],['/site-editor.js','site-editor.js'],['/style.css','style.css'],['/robots.txt','robots.txt'],['/cover.webp','cover.webp'],['/cover-mobile.webp','cover-mobile.webp'],['/logo-dulces-victoria.webp','logo-dulces-victoria.webp'],['/icone-dulces-victoria.webp','icone-dulces-victoria.webp']]);
+const CREATION_PHOTO = /^\/creations\/(?:gateau-(?:00(?:27|28|30|31|36|39|40|41|43|44|45|48)|atelier-piece-florale|noeud-ivoire)|(?:gateau|apercu)-(?:bouquet-rose|licorne-doree|desserts-en-pot|pots-chocolat|piece-florale|ruban-rouge|rose-et-bleu|petites-voitures))\.webp$/;
 const LEGACY = new Map([
   ['/inscription.html','#inscription'], ['/espace.html','#espace'], ['/administration.html','#admin'],
   ['/formations.html','#formations'], ['/creations.html','#creations'], ['/ecole.html','#a-propos'], ['/aide.html','#faq'],
@@ -82,7 +83,7 @@ export function createServer({publicRoot=resolve(ROOT,'public')}={}){
       }
       if(!['GET','HEAD'].includes(req.method)){res.setHeader('Allow','GET, HEAD');return res.status(405).end();}
       if(LEGACY.has(path)){res.setHeader('Location', '/' + LEGACY.get(path));return res.status(302).end();}
-      const name=PUBLIC.get(path) ?? (/^\/creations\/gateau-00(?:27|28|30|31|36|39|40|41|43|44|45|48)\.webp$/.test(path) ? path.slice(1) : null);if(!name)return res.status(404).end();
+      const name=PUBLIC.get(path) ?? (CREATION_PHOTO.test(path) ? path.slice(1) : null);if(!name)return res.status(404).end();
       const root=await realpath(publicRoot),file=await realpath(resolve(root,name)),rel=relative(root,file);
       if(!rel || rel.startsWith(`..${sep}`)||rel==='..'||isAbsolute(rel))return res.status(404).end();
       const info=await stat(file);if(!info.isFile())return res.status(404).end();

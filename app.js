@@ -39,7 +39,7 @@ function initialCatalog() {
   return courses.map(c => ({
     id:c.id,
     course:{ title:c.title, description:c.short, category:c.category, level:'Débutant',
-      duration:courseDuration(c), price:19990, image:photo(c.image), status:'published' },
+      duration:courseDuration(c), price:19990, image:new URL(studentPhoto(c),location.origin).href, status:'published' },
     lessons:lessonCatalog[c.id].map(([videoAssetId, title, seconds], order) => ({
       title, videoAssetId, order:order+1, module:c.title, duration:formatDuration(seconds)
     }))
@@ -51,9 +51,19 @@ function openModal(html){lastFocus=document.activeElement;content.innerHTML=html
 modal.querySelector('.close').onclick=()=>modal.close();modal.addEventListener('close',()=>lastFocus?.focus());modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}});
 const unavailable='<div class="notice">Les inscriptions en ligne seront ouvertes après activation de la plateforme. Vous pouvez déjà consulter tous les programmes.</div>';
 const price = '<div class="course-price"><strong>19 990 FCFA</strong><del>50 000 FCFA</del><span class="tag">−60 %</span></div>';
-function card(c){return `<article class="card"><a class="card-image" href="#formation/${c.id}" aria-label="Découvrir ${escape(c.title)}"><img src="${studentPhoto(c)}" alt="Gâteau réalisé par Dulces Victoria" loading="lazy" width="800" height="560"><span class="tag">MODULE ${c.number} · DÉBUTANT</span></a><div class="card-body"><span class="eyebrow">${lessonCatalog[c.id].length} leçons vidéo · ${courseDuration(c)}</span><h3><a href="#formation/${c.id}">${c.title}</a></h3><p>${c.short}</p><div class="card-bottom">${price}<div class="actions"><a class="btn outline small" href="#formation/${c.id}">Voir le programme</a><button class="btn small" data-enroll="${c.id}">M’inscrire</button></div></div></div></article>`}
+function card(c){return `<article class="card"><a class="card-image" href="#formation/${c.id}" aria-label="Découvrir ${escape(c.title)}"><img src="${studentPhoto(c)}" alt="Création Dulces Victoria" loading="lazy" width="800" height="560"><span class="tag">MODULE ${c.number} · DÉBUTANT</span></a><div class="card-body"><span class="eyebrow">${lessonCatalog[c.id].length} leçons vidéo · ${courseDuration(c)}</span><h3><a href="#formation/${c.id}">${c.title}</a></h3><p>${c.short}</p><div class="card-bottom">${price}<div class="actions"><a class="btn outline small" href="#formation/${c.id}">Voir le programme</a><button class="btn small" data-enroll="${c.id}">M’inscrire</button></div></div></div></article>`}
 function catalog(home=false){return `<section class="section container"><div class="head"><div><p class="eyebrow">FORMATIONS VIDÉO</p><h2>Apprendre la pâtisserie</h2></div><p>Trois modules vidéo pour débuter en pâtisserie. Découvrez le programme de chaque formation.</p></div>${home?'':`<div class="catalog-tools"><div class="filters" role="group" aria-label="Catégories"><button class="filter active" data-filter="all" aria-pressed="true">Toutes les formations</button><button class="filter" data-filter="cakes" aria-pressed="false">Gâteaux d’anniversaire</button><button class="filter" data-filter="commerce" aria-pressed="false">Pots & biscuits</button></div><input class="search" type="search" aria-label="Rechercher une formation" placeholder="Rechercher une formation…"></div>`}<div class="cards" id="catalog">${courses.map(card).join('')}</div><p class="meta" style="margin-top:20px">Programme validé · Photos d’illustration. Accès aux vidéos après validation.</p></section>`}
 const creations = [
+  ["bouquet-rose", "Bouquet rose et ivoire", "Un gâteau d’anniversaire ivoire coiffé de sphères roses et d’un bouquet de fleurs.", 750, 1000],
+  ["licorne-doree", "Licorne dorée", "Une corne dorée et des rosettes roses et ivoire pour un anniversaire sur le thème de la licorne.", 1003, 1080],
+  ["desserts-en-pot", "Assortiment de desserts en pot", "Des desserts individuels aux couches contrastées, présentés en pots transparents.", 940, 948],
+  ["pots-chocolat", "Desserts en pot au chocolat", "Des portions individuelles aux nuances chocolat, avec un décor de crème et de miettes.", 899, 1080],
+  ["atelier-piece-florale", "Pièce florale en atelier", "Une réalisation Dulces Victoria en atelier, avec des fleurs en relief et un anneau doré.", 808, 1080],
+  ["piece-florale", "Pièce montée à anneau doré", "Des étages blancs ornés de fleurs en relief, séparés par un anneau doré.", 648, 1080],
+  ["noeud-ivoire", "Anniversaire perlé", "Un gâteau aux tons nude et ivoire, ponctué de perles et habillé d’un grand nœud.", 988, 917],
+  ["ruban-rouge", "Rouge et ruban ivoire", "Un gâteau rouge avec un nœud ivoire, des perles et une inscription dorée.", 742, 1080],
+  ["rose-et-bleu", "Baby shower rose et bleu", "Un gâteau de baby shower avec des roses bicolores et un décor sculpté.", 968, 1080],
+  ["petites-voitures", "Petites voitures et nuages", "Un gâteau bleu ciel avec des voitures, des nuages et un chiffre personnalisable.", 750, 1000],
   ['0031', 'Mariage ivoire et or', 'Un gâteau à étages ivoire avec initiales dorées, décor floral et figurine de mariés.', 570, 960],
   ['0041', 'Couronne et roses', 'Une couronne dorée, des roses poudrées et un médaillon encadrent le nombre de votre anniversaire.', 658, 930],
   ['0030', 'Guitare électrique', 'Une guitare rouge et blanche sculptée en gâteau, avec manche, cordes et détails noirs.', 960, 567],
@@ -73,10 +83,10 @@ function pastryGallery(headingTag = 'h2'){
   const featured = full ? creations : creations.slice(0, 3);
   const cards = featured.map(([id, name, description, width, height]) => {
     const image = `/creations/gateau-${id}.webp`;
-    const message = encodeURIComponent(`Bonjour Dulces Victoria, je souhaite un devis pour un gâteau inspiré de votre création « ${name} ». Pouvez-vous me renseigner ?`);
+    const message = encodeURIComponent(`Bonjour Dulces Victoria, je souhaite un devis pour une réalisation inspirée de votre création « ${name} ». Pouvez-vous me renseigner ?`);
     return `
       <article class="card creation-card">
-        <a class="creation-photo" href="${image}" target="_blank" rel="noopener noreferrer" aria-label="Agrandir la photo du gâteau ${escape(name)}">
+        <a class="creation-photo" href="${image}" target="_blank" rel="noopener noreferrer" aria-label="Agrandir la photo de la création ${escape(name)}">
           <img src="${image}" alt="${escape(name)}" loading="lazy" decoding="async" width="${width}" height="${height}">
         </a>
         <div class="card-body">
@@ -97,6 +107,22 @@ function pastryGallery(headingTag = 'h2'){
   </section>`;
 }
 
+function showcase() {
+  const selection = [0, 1, 2, 5, 7, 8, 9, 3].map(index => creations[index]);
+  const tiles = selection.map(([id,name]) => `<figure>
+    <img src="/creations/apercu-${id}.webp" alt="" width="210" height="204" loading="lazy" decoding="async">
+    <figcaption>${escape(name)}</figcaption></figure>`).join('');
+  return `<section class="preview-showcase" aria-labelledby="showcase-title">
+    <div class="container showcase-heading head">
+      <div><p class="eyebrow">Dulces Victoria</p><h2 id="showcase-title">Nos créations</h2></div>
+      <a class="btn outline small" href="#creations">Voir toutes nos créations →</a>
+    </div>
+    <div class="showcase-window" id="creations-strip" tabindex="0" aria-label="Photos des créations">
+      <div class="preview-showcase-track"><div>${tiles}</div><div aria-hidden="true">${tiles}</div></div>
+    </div>
+    <button class="btn outline small preview-pause" aria-controls="creations-strip" type="button" hidden>Mettre le défilement en pause</button>
+  </section>`;
+}
 function home(){
   return `<section class="cover-hero" aria-labelledby="cover-title">
     <picture class="cover-image">
@@ -105,11 +131,11 @@ function home(){
     </picture>
     <div class="container cover-content">
       <p class="eyebrow">Dulces Victoria · Guinée équatoriale</p>
-      <h1 id="cover-title">Gâteaux de fête<br>et pâtisseries</h1>
+      <h1 id="cover-title">Apprenez à réaliser<br>vos gâteaux de fête</h1>
       <p class="hero-intro">Découvrez nos pâtisseries depuis la Guinée équatoriale et apprenez à réaliser vos propres desserts avec nos formations vidéo en français, accessibles où que vous soyez.</p>
       <div class="actions cover-actions">
-        <a class="btn light" href="#creations">Voir nos créations</a>
-        <a class="btn cover-secondary" href="#formations">Découvrir les formations</a>
+        <a class="btn light" href="#formations">Découvrir les formations</a>
+        <a class="btn cover-secondary" href="#creations">Voir nos créations</a>
       </div>
     </div>
   </section>
@@ -120,7 +146,8 @@ function home(){
       <div><dt>Vidéos de formation</dt><dd>24 leçons</dd></div>
     </dl>
   </section>
-  ${pastryGallery()}
+  ${showcase()}
+  <div class="pastry-training preview-featured">${catalog(true)}</div>
   <section class="home-countdown" aria-labelledby="countdown-title" data-home-countdown hidden>
     <div class="container home-countdown-grid">
       <div>
@@ -139,7 +166,6 @@ function home(){
       </div>
     </div>
   </section>
-  <div class="pastry-training">${catalog(true)}</div>
   <section class="container section" aria-labelledby="testimonials-title">
     <div class="head"><div><p class="eyebrow">Témoignages</p><h2 id="testimonials-title">Ce que disent nos clients et nos étudiants</h2></div></div>
     <p>Les avis recueillis avec l’accord de leurs auteurs seront publiés dans cette rubrique.</p>
@@ -162,7 +188,7 @@ function coursePage(c) {
       <ul class="course-facts"><li>8 leçons vidéo</li><li>${courseDuration(c)}</li><li>En français</li></ul>
       <div class="actions">${request}</div>
     </div>
-    <img src="${studentPhoto(c)}" alt="Gâteau réalisé par Dulces Victoria" width="1100" height="800" fetchpriority="high">
+    <img src="${studentPhoto(c)}" alt="Création Dulces Victoria" width="1100" height="800" fetchpriority="high">
   </section>
   <section class="container section course-detail" aria-label="Programme de la formation">
     <div>
@@ -295,7 +321,7 @@ async function connectStudentEnrollments(user, initial) {
     else unsubscribe();
   } catch { if (studentEnrollmentUser === user) stopWatchingStudent(); }
 }
-const studentPhotos = {chantilly:'0027', 'creme-au-beurre':'0044', 'gateaux-en-pot':'0031'};
+const studentPhotos = {chantilly:'bouquet-rose', 'creme-au-beurre':'licorne-doree', 'gateaux-en-pot':'desserts-en-pot'};
 const studentPhoto = course => `/creations/gateau-${studentPhotos[course.id]}.webp`;
 const hasAccess = enrollment => enrollment?.status === 'active' &&
   (!enrollment.expiresAt || enrollment.expiresAt.toMillis() > Date.now());
@@ -764,7 +790,25 @@ document.addEventListener('keydown',event => {
   if (trainingMenu.contains(document.activeElement)) trainingSummary.focus();
 });
 
+let showcaseObserver;
+function setupCreationShowcase() {
+  const section = main.querySelector('.preview-showcase');
+  if (!section || !('IntersectionObserver' in window)) return;
+  const button = section.querySelector('.preview-pause');
+  const track = section.querySelector('.preview-showcase-track');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  showcaseObserver = new IntersectionObserver(([entry]) => {
+    section.classList.toggle('preview-playing', entry.isIntersecting);
+  });
+  showcaseObserver.observe(track.parentElement);
+  button.addEventListener('click', () => {
+    const paused = section.classList.toggle('preview-paused');
+    button.textContent = paused ? 'Reprendre le défilement' : 'Mettre le défilement en pause';
+  });
+  button.hidden = motion.matches;
+}
 function render() {
+  showcaseObserver?.disconnect();
   revealObserver?.disconnect();
   const page = location.hash || '#accueil';
   trainingMenu.classList.toggle('training-current', page === '#formations' || page.startsWith('#formation/'));
@@ -797,6 +841,7 @@ function render() {
     (route!=='espace' || (!authLoading && !currentUser))) applyEditorialPage(main,publishedSiteContent,route);
   animateHomeFacts();
   observeReveals();
+  setupCreationShowcase();
 }
 new MutationObserver(()=>{
   if (location.hash!=='#admin' || !currentUser || !admin) return;
