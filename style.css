@@ -789,3 +789,25 @@ html.brand-opening-reveal .brand-opening { animation-play-state: running; }
 
 @media(hover:hover) { .showcase-window:hover .preview-showcase-track { animation-play-state:paused; } }
 .showcase-window:focus-visible { outline:2px solid var(--terra); outline-offset:-3px; }
+
+/* Les libellés restent dans la zone rectangulaire de la carte. */
+#catalog > .course-card { display:flex; flex-direction:column; min-width:0; }
+#catalog > .course-card .card-body { display:flex; flex:1; flex-direction:column; gap:10px; }
+.course-card .card-body h3, .course-card .card-body p { margin:0; }
+.course-card .card-bottom { margin-top:auto; }
+.course-card-labels, .course-rating {
+  display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px;
+  color:var(--muted); font-size:.84rem; line-height:1.4;
+}
+.course-module {
+  padding:5px 11px; border-radius:999px; font-weight:750;
+  background:var(--ink); color:#fff;
+}
+.course-stars {
+  position:relative; display:inline-block; white-space:nowrap;
+  color:#86632d; font-family:system-ui,sans-serif; font-size:1.18rem; line-height:1.1;
+}
+.course-stars > span {
+  position:absolute; inset:0; overflow:hidden; width:var(--star-fill);
+  color:#9a611b;
+}

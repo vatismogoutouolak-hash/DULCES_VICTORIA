@@ -16,6 +16,12 @@ export function readEditorialPage(document, route) {
   return map(parse(document?.pages?.[part]).spa?.routes?.[route]);
 }
 
+export function validatedCourseRating(value) {
+  const {average, count} = map(value);
+  if (!Number.isFinite(average) || average < 1 || average > 5 || !Number.isSafeInteger(count) || count < 1) return null;
+  return {average, count};
+}
+
 export function contentRevision(document) {
   const revision = parse(document?.pages?.home).spa?.revision;
   if (typeof revision === 'string' && /^[a-f0-9-]{36}$/i.test(revision)) return revision;
@@ -388,6 +394,29 @@ export async function mountSiteEditor(target, opts) {
       seo.append(control('Titre', data.title || '', value=>record({title:value}), 'text', 180),
         control('Description', data.description || '', value=>record({description:value}), 'textarea', 500));
     }
+    if (active.startsWith('formation/')) {
+      const box = group('Avis sur la formation');
+      const rating = map(data.rating);
+      for (const [key, label, max, step] of [
+        ['average', 'Note moyenne sur 5', 5, 'any'],
+        ['count', 'Nombre d’avis publiés', Number.MAX_SAFE_INTEGER, '1']
+      ]) {
+        const field = document.createElement('label');
+        field.textContent = label;
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.min = '1';
+        input.max = String(max);
+        input.step = step;
+        input.value = rating[key] ?? '';
+        input.oninput = () => record({rating:{...map(selected().rating), [key]:input.value === '' ? null : input.valueAsNumber}});
+        field.append(input);
+        box.append(field);
+      }
+      const hint = document.createElement('p');
+      hint.textContent = 'Renseignez la moyenne et le nombre d’avis recueillis. Laissez les deux champs vides si aucun avis n’est publié.';
+      box.append(hint);
+    }
     if (active === 'accueil') {
       const countdown = map(data.countdown);
       const box = group('Compte à rebours');
@@ -519,6 +548,13 @@ export async function mountSiteEditor(target, opts) {
     if (countdown.enabled !== false && !Number.isFinite(countdownDeadline(countdown.deadline ?? defaultCountdownDeadline))) {
       say('Renseignez une échéance valide pour le compte à rebours ou désactivez-le.');
       return;
+    }
+    for (const route of Object.keys(opts.labels).filter(key => key.startsWith('formation/'))) {
+      const rating = map(readEditorialPage(draft, route).rating);
+      if ((rating.average != null || rating.count != null) && !validatedCourseRating(rating)) {
+        say(`Renseignez une note de 1 à 5 et un nombre entier d’avis pour ${opts.labels[route]}, ou videz les deux champs.`);
+        return;
+      }
     }
     if (!validateEditorDocument(draft)) { say('Le contenu dépasse la limite de 250 000 caractères par page. Allégez les images.'); return; }
     const value = structuredClone(draft);

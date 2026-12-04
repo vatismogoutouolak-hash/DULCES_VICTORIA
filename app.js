@@ -1,5 +1,5 @@
 import * as backend from './backend.js';
-import {applyEditorialPage, applyGlobalContent, mountSiteEditor, updateCountdown} from './site-editor.js';
+import {applyEditorialPage, applyGlobalContent, mountSiteEditor, readEditorialPage, validatedCourseRating, updateCountdown} from './site-editor.js';
 const $=(s,r=document)=>r.querySelector(s);const main=$('#main'),modal=$('#modal'),content=$('#modal-content');let currentUser=null,admin=false,adminCheckFailed=false,authLoading=true,ready=false,lastFocus=null,filter='all',search='';
 const studentRoute = () => location.hash === '#inscription' || /^#espace(?:\/|$)/.test(location.hash);
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -51,7 +51,39 @@ function openModal(html){lastFocus=document.activeElement;content.innerHTML=html
 modal.querySelector('.close').onclick=()=>modal.close();modal.addEventListener('close',()=>lastFocus?.focus());modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}});
 const unavailable='<div class="notice">Les inscriptions en ligne seront ouvertes après activation de la plateforme. Vous pouvez déjà consulter tous les programmes.</div>';
 const price = '<div class="course-price"><strong>19 990 FCFA</strong><del>50 000 FCFA</del><span class="tag">−60 %</span></div>';
-function card(c){return `<article class="card"><a class="card-image" href="#formation/${c.id}" aria-label="Découvrir ${escape(c.title)}"><img src="${studentPhoto(c)}" alt="Création Dulces Victoria" loading="lazy" width="800" height="560"><span class="tag">MODULE ${c.number} · DÉBUTANT</span></a><div class="card-body"><span class="eyebrow">${lessonCatalog[c.id].length} leçons vidéo · ${courseDuration(c)}</span><h3><a href="#formation/${c.id}">${c.title}</a></h3><p>${c.short}</p><div class="card-bottom">${price}<div class="actions"><a class="btn outline small" href="#formation/${c.id}">Voir le programme</a><button class="btn small" data-enroll="${c.id}">M’inscrire</button></div></div></div></article>`}
+const ratingNumber = new Intl.NumberFormat('fr-FR', {maximumFractionDigits:2});
+function courseRating(course) {
+  const {rating: input} = readEditorialPage(publishedSiteContent, `formation/${course.id}`);
+  const rating = validatedCourseRating(input);
+  const score = rating ? ratingNumber.format(rating.average) : '';
+  const summary = rating
+    ? `<strong aria-label="${score} sur 5">${score}/5</strong><span>${ratingNumber.format(rating.count)} avis</span>`
+    : '<span>Aucun avis publié</span>';
+  return `<div class="course-rating" data-cms-exclude>
+    <span class="course-stars" aria-hidden="true" style="--star-fill:${rating ? rating.average * 20 : 0}%">
+      ☆☆☆☆☆<span>★★★★★</span>
+    </span>
+    ${summary}
+  </div>`;
+}
+function card(c) {
+  return `<article class="card course-card">
+    <a class="card-image" href="#formation/${c.id}" aria-label="Découvrir ${escape(c.title)}">
+      <img src="${studentPhoto(c)}" alt="Création Dulces Victoria" loading="lazy" decoding="async" width="800" height="560">
+    </a>
+    <div class="card-body">
+      <div class="course-card-labels"><span class="course-module">Module ${Number(c.number)}</span><span>Débutant</span></div>
+      <h3><a href="#formation/${c.id}">${c.title}</a></h3>
+      ${courseRating(c)}
+      <span class="eyebrow">${lessonCatalog[c.id].length} leçons vidéo · ${courseDuration(c)}</span>
+      <p>${c.short}</p>
+      <div class="card-bottom">${price}<div class="actions">
+        <a class="btn outline small" href="#formation/${c.id}">Voir le programme</a>
+        <button class="btn small" data-enroll="${c.id}">M’inscrire</button>
+      </div></div>
+    </div>
+  </article>`;
+}
 function catalog(home=false){return `<section class="section container"><div class="head"><div><p class="eyebrow">FORMATIONS VIDÉO</p><h2>Apprendre la pâtisserie</h2></div><p>Trois modules vidéo pour débuter en pâtisserie. Découvrez le programme de chaque formation.</p></div>${home?'':`<div class="catalog-tools"><div class="filters" role="group" aria-label="Catégories"><button class="filter active" data-filter="all" aria-pressed="true">Toutes les formations</button><button class="filter" data-filter="cakes" aria-pressed="false">Gâteaux d’anniversaire</button><button class="filter" data-filter="commerce" aria-pressed="false">Pots & biscuits</button></div><input class="search" type="search" aria-label="Rechercher une formation" placeholder="Rechercher une formation…"></div>`}<div class="cards" id="catalog">${courses.map(card).join('')}</div><p class="meta" style="margin-top:20px">Programme validé · Photos d’illustration. Accès aux vidéos après validation.</p></section>`}
 const creations = [
   ["bouquet-rose", "Bouquet rose et ivoire", "Un gâteau d’anniversaire ivoire coiffé de sphères roses et d’un bouquet de fleurs.", 750, 1000],
