@@ -640,6 +640,7 @@ html.brand-opening-reveal .brand-opening { animation-play-state: running; }
   place-items: center;
   position: relative;
   padding-bottom: 16px;
+  perspective: 620px;
 }
 .opening-mark {
   display: grid;
@@ -669,9 +670,8 @@ html.brand-opening-reveal .brand-opening { animation-play-state: running; }
   border-width: 1px;
   border-top-color: #f899c8;
   border-right-color: #f5d696a0;
-  transform: rotate(30deg);
-  animation-delay: 100ms;
-  animation-direction: reverse;
+  animation-name: opening-orbit-inner;
+  animation-delay: 70ms;
 }
 .opening-signature {
   position: absolute;
@@ -710,7 +710,16 @@ html.brand-opening-reveal .brand-opening { animation-play-state: running; }
 }
 @keyframes opening-exit { 0% { opacity:1; } 100% { opacity:0; visibility:hidden; } }
 @keyframes opening-mark { 0% { opacity:0; transform:scale(.68) rotate(-8deg); } 100% { opacity:1; transform:none; } }
-@keyframes opening-orbit { 0% { opacity:0; rotate:-125deg; scale:.72; } 100% { opacity:1; rotate:30deg; scale:1; } }
+@keyframes opening-orbit {
+  from { opacity:0; transform:rotateZ(-105deg) rotateX(68deg) rotateY(-34deg) scale(.78); }
+  45% { opacity:1; }
+  to { opacity:1; transform:rotateZ(26deg) rotateX(24deg) rotateY(14deg); }
+}
+@keyframes opening-orbit-inner {
+  from { opacity:0; transform:rotateZ(120deg) rotateY(67deg) rotateX(34deg) scale(.86); }
+  42% { opacity:.95; }
+  to { opacity:1; transform:rotateZ(-38deg) rotateY(-24deg) rotateX(18deg); }
+}
 @keyframes opening-signature { from { opacity:0; translate:0 12px; } to { opacity:1; translate:0 0; } }
 @keyframes opening-glint { 0%,100% { opacity:0; scale:.2; } 44% { opacity:1; scale:1; } }
 @media (prefers-reduced-motion: reduce) {
@@ -865,3 +874,27 @@ html.brand-opening-reveal .brand-opening { animation-play-state: running; }
   .preview-showcase-track button:is(:hover,:focus-visible) img { transform:scale(1.025); }
 }
 .review-creation { display:block; width:100%; height:auto; aspect-ratio:10/7; object-fit:cover; margin-bottom:12px; border-radius:10px; }
+
+/* Formation cards retain their shape while gaining depth in motion. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :is(#catalog,.course-related .cards) > .course-card {
+    transition:transform .32s ease, box-shadow .32s ease;
+  }
+  :is(#catalog,.course-related .cards) > .course-card:is(:hover,:focus-within) {
+    transform:perspective(1050px) translateY(-6px) rotateX(4deg);
+    box-shadow:0 20px 36px #45162f22;
+  }
+}
+@media (hover: none) and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    :is(#catalog,.course-related .cards) > .course-card {
+      animation:course-card-depth linear both;
+      animation-timeline:view();
+      animation-range:entry 0% entry 85%;
+    }
+  }
+}
+@keyframes course-card-depth {
+  from { opacity:.5; transform:perspective(900px) translateY(14px) rotateX(9deg); }
+  to { opacity:1; transform:none; }
+}
