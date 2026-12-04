@@ -55,15 +55,18 @@ const ratingNumber = new Intl.NumberFormat('fr-FR', {maximumFractionDigits:2});
 function courseRating(course) {
   const {rating: input} = readEditorialPage(publishedSiteContent, `formation/${course.id}`);
   const rating = validatedCourseRating(input);
-  const score = rating ? ratingNumber.format(rating.average) : '';
-  const summary = rating
-    ? `<strong aria-label="${score} sur 5">${score}/5</strong><span>${ratingNumber.format(rating.count)} avis</span>`
-    : '<span>Aucun avis publié</span>';
+  if (!rating) return '';
+  const score = ratingNumber.format(rating.average);
+  const starPath = 'M12 2.8l2.84 5.75 6.34.92-4.59 4.48 1.09 6.32L12 17.29l-5.68 2.98 1.09-6.32-4.59-4.48 6.34-.92L12 2.8z';
+  const icon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${starPath}"/></svg>`;
+  const stars = Array.from({length:5}, (_, index) => {
+    const fill = Math.max(0, Math.min(1, rating.average - index)) * 100;
+    return `<span class="course-star">${icon}<span class="course-star-fill" style="--star-fill:${fill}%">${icon}</span></span>`;
+  }).join('');
   return `<div class="course-rating" data-cms-exclude>
-    <span class="course-stars" aria-hidden="true" style="--star-fill:${rating ? rating.average * 20 : 0}%">
-      ☆☆☆☆☆<span>★★★★★</span>
-    </span>
-    ${summary}
+    <span class="course-stars" aria-hidden="true">${stars}</span>
+    <strong aria-label="${score} sur 5">${score}/5</strong>
+    <span>${ratingNumber.format(rating.count)} avis</span>
   </div>`;
 }
 function card(c) {
@@ -75,12 +78,9 @@ function card(c) {
       <div class="course-card-labels"><span class="course-module">Module ${Number(c.number)}</span><span>Débutant</span></div>
       <h3><a href="#formation/${c.id}">${c.title}</a></h3>
       ${courseRating(c)}
-      <span class="eyebrow">${lessonCatalog[c.id].length} leçons vidéo · ${courseDuration(c)}</span>
-      <p>${c.short}</p>
-      <div class="card-bottom">${price}<div class="actions">
-        <a class="btn outline small" href="#formation/${c.id}">Voir le programme</a>
-        <button class="btn small" data-enroll="${c.id}">M’inscrire</button>
-      </div></div>
+      <div class="card-bottom">${price}
+        <a class="btn small course-card-link" href="#formation/${c.id}">Voir la formation <span aria-hidden="true">→</span></a>
+      </div>
     </div>
   </article>`;
 }
@@ -214,10 +214,17 @@ const title=(label,heading,intro='')=>`<div class="container page-title"><p clas
 function coursePage(c) {
   const lessons = lessonCatalog[c.id];
   const request = `<button class="btn" data-enroll="${c.id}">Demander mon accès</button>`;
-  return `<section class="container section course-intro">
-    <div><a class="text-link" href="#formations">← Toutes les formations</a>
-      <p class="eyebrow">Module ${c.number} · Débutant</p><h1>${c.title}</h1><p>${c.short}</p>
-      <ul class="course-facts"><li>8 leçons vidéo</li><li>${courseDuration(c)}</li><li>En français</li></ul>
+  return `<section class="container course-preview" aria-labelledby="preview-title" data-cms-exclude>
+    <a class="text-link" href="#formations">← Toutes les formations</a>
+    <div class="course-preview-heading">
+      <p class="eyebrow">Module ${Number(c.number)} · Aperçu gratuit</p>
+      <h2 id="preview-title">Introduction à la formation</h2>
+    </div>
+    <video class="course-preview-video" controls playsinline preload="none" poster="${studentPhoto(c)}" aria-labelledby="preview-title" src="/intros/${c.id}.mp4"></video>
+  </section>
+  <section class="container section course-intro">
+    <div><p class="eyebrow">Module ${c.number} · Débutant</p><h1>${c.title}</h1><p>${c.short}</p>
+      <ul class="course-facts"><li>${lessons.length} leçons vidéo</li><li>${courseDuration(c)}</li><li>En français</li></ul>
       <div class="actions">${request}</div>
     </div>
     <img src="${studentPhoto(c)}" alt="Création Dulces Victoria" width="1100" height="800" fetchpriority="high">
