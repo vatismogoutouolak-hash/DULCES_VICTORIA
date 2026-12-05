@@ -4,7 +4,13 @@ const $=(s,r=document)=>r.querySelector(s);const main=$('#main'),modal=$('#modal
 const studentRoute = () => location.hash === '#inscription' || /^#espace(?:\/|$)/.test(location.hash);
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const genoises=['Génoise classique','Génoise au chocolat','Génoise à l’eau','Génoise au beurre'];
-export const courses=[{id:'chantilly',number:'01',category:'cakes',title:'Gâteau fait en chantilly avec décoration de pâte à sucre',short:'Des bases simples pour vos premiers gâteaux et des finitions qui font la différence.',image:'photo-1578985545062-69928b1d9587',alt:'Gâteau d’anniversaire décoré à la crème',groups:[['4 types de génoise',genoises],['3 types de chantilly',['Chantilly classique','Chantilly au chocolat','Chantilly stable, résistante à la chaleur']],['Décoration',['Décorer un gâteau en chantilly avec de la pâte à sucre']]],count:8},{id:'creme-au-beurre',number:'02',category:'cakes',title:'Le gâteau d’anniversaire à la crème au beurre',short:'Apprenez à réaliser vos génoises et à travailler trois crèmes au beurre pour des créations soignées.',image:'photo-1535141192574-5d4897c12636',alt:'Gâteau à étages décoré avec soin',groups:[['4 types de génoise',genoises],['3 types de crème au beurre',['Crème au beurre américaine','Crème au beurre à la meringue suisse','Crème au beurre au chocolat blanc, résistante à la chaleur, pour faciliter le transport']]],count:7},{id:'gateaux-en-pot',number:'03',category:'commerce',title:'Gâteaux en pot & biscuits',short:'Des recettes accessibles pour préparer une offre gourmande et démarrer votre activité avec un petit budget.',image:'photo-1499636136210-6f4ee915583e',alt:'Cookies aux pépites de chocolat',groups:[['Les gâteaux',['Génoise classique','Génoise au chocolat','Gâteau red velvet']],['Les crèmes',['Chantilly classique','Chantilly au chocolat','Chantilly en poudre','Crème au fromage pour le red velvet']],['Montage & biscuits',['Sirop et montage des cups','Biscuits au beurre','Cookies aux pépites de chocolat','Madeleines']]],count:11}];
+export const courses=[{id:'chantilly',number:'01',category:'cakes',title:'Gâteau fait en chantilly avec décoration de pâte à sucre',short:'Des bases simples pour vos premiers gâteaux et des finitions qui font la différence.',image:'photo-1578985545062-69928b1d9587',alt:'Gâteau d’anniversaire décoré à la crème',groups:[['4 types de génoise',genoises],['3 types de chantilly',['Chantilly classique','Chantilly au chocolat','Chantilly stable, résistante à la chaleur']],['Décoration',['Décorer un gâteau en chantilly avec de la pâte à sucre']]],count:8},{id:'creme-au-beurre',number:'02',category:'cakes',title:'Le gâteau d’anniversaire à la crème au beurre',short:'Apprenez à réaliser vos génoises et à travailler trois crèmes au beurre pour des créations soignées.',image:'photo-1535141192574-5d4897c12636',alt:'Gâteau à étages décoré avec soin',groups:[['4 types de génoise',genoises],['3 types de crème au beurre',['Crème au beurre américaine','Crème au beurre à la meringue suisse','Crème au beurre au chocolat blanc, résistante à la chaleur, pour faciliter le transport']]],count:7},{id:'gateaux-en-pot',number:'03',category:'commerce',title:'Gâteaux en pot & biscuits',short:'Des recettes accessibles pour préparer une offre gourmande et démarrer votre activité avec un petit budget.',image:'photo-1499636136210-6f4ee915583e',alt:'Cookies aux pépites de chocolat',groups:[['Les gâteaux',['Génoise classique','Génoise au chocolat','Gâteau red velvet']],['Les crèmes',['Chantilly classique','Chantilly au chocolat','Chantilly en poudre','Crème au fromage pour le red velvet']],['Montage & biscuits',['Sirop et montage des cups','Biscuits au beurre','Cookies aux pépites de chocolat','Madeleines']]],count:11},{
+  id:'buches-et-biscuits', number:'04', category:'commerce', title:'Bûches et biscuits',
+  short:'Réalisez une bûche à la vanille, une bûche au chocolat et deux recettes de biscuits.',
+  image:'photo-1499636136210-6f4ee915583e', alt:'Biscuits de présentation',
+  groups:[['Les bûches',['Bûche à la vanille','Bûche au chocolat']],['Les biscuits',['Biscuits aux 3 ingrédients','Biscuits fourrés']]],
+  count:4, hasFreePreview:false
+}];
 // Durations measured from complete HLS playlists on the private video volume.
 const lessonCatalog = {
   chantilly: [
@@ -25,23 +31,30 @@ const lessonCatalog = {
     ['module-3-cup-au-chocolat','Cup au chocolat',1238], ['module-3-cup-aux-3-laits','Cup aux trois laits',1458],
     ['module-3-cup-cafe','Cup au café',884], ['module-3-conclusion-cup','Conclusion',289],
     ['bonus-biscuits-au-beurre','Biscuits au beurre',905], ['bonus-cookies-aux-pepites-de-chocolat','Cookies aux pépites de chocolat',660]
+  ],
+  'buches-et-biscuits': [
+    ['buche-a-la-vanille','Bûche à la vanille'],
+    ['buche-au-chocolat','Bûche au chocolat'],
+    ['biscuits-aux-3-ingredients','Biscuits aux 3 ingrédients'],
+    ['biscuits-fourres','Biscuits fourrés']
   ]
 };
 function formatDuration(seconds) {
+  if (!Number.isFinite(seconds)) return '';
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor(seconds / 60) % 60;
   return [hours && `${hours} h`, minutes && `${minutes} min`, seconds % 60 && `${seconds % 60} s`].filter(Boolean).join(' ');
 }
 function courseDuration(c) {
-  return formatDuration(lessonCatalog[c.id].reduce((total, lesson) => total + lesson[2], 0));
+  return formatDuration(lessonCatalog[c.id].reduce((total, lesson) => total + (lesson[2] ?? 0), 0));
 }
 function initialCatalog() {
   return courses.map(c => ({
     id:c.id,
     course:{ title:c.title, description:c.short, category:c.category, level:'Débutant',
-      duration:courseDuration(c), price:19990, image:new URL(studentPhoto(c),location.origin).href, status:'published' },
+      duration:courseDuration(c) || 'À préciser', price:19990, image:new URL(studentPhoto(c),location.origin).href, status:'published' },
     lessons:lessonCatalog[c.id].map(([videoAssetId, title, seconds], order) => ({
-      title, videoAssetId, order:order+1, module:c.title, duration:formatDuration(seconds)
+      title, videoAssetId, order:order+1, module:c.title, duration:formatDuration(seconds) || 'À préciser'
     }))
   }));
 }
@@ -104,7 +117,7 @@ function card(c) {
   const reviews=readStudentReviews(courseReviewData(c).reviews);
   return `<article class="card course-card">
     <a class="card-image" href="#formation/${c.id}" aria-label="Découvrir ${escape(c.title)}">
-      <img src="${studentPhoto(c)}" alt="Création Dulces Victoria" loading="lazy" decoding="async" width="800" height="560">
+      <img src="${studentPhoto(c)}" alt="${c.hasFreePreview === false ? c.alt : 'Création Dulces Victoria'}" loading="lazy" decoding="async" width="800" height="560">
     </a>
     <div class="card-body">
       <div class="course-card-labels"><span class="course-module">Module ${Number(c.number)}</span><span>Débutant</span></div>
@@ -117,7 +130,7 @@ function card(c) {
     </div>
   </article>`;
 }
-function catalog(home=false){return `<section class="section container"><div class="head"><div><p class="eyebrow">FORMATIONS VIDÉO</p><h2>Apprendre la pâtisserie</h2></div><p>Trois modules vidéo pour débuter en pâtisserie. Découvrez le programme de chaque formation.</p></div>${home?'':`<div class="catalog-tools"><div class="filters" role="group" aria-label="Catégories"><button class="filter active" data-filter="all" aria-pressed="true">Toutes les formations</button><button class="filter" data-filter="cakes" aria-pressed="false">Gâteaux d’anniversaire</button><button class="filter" data-filter="commerce" aria-pressed="false">Pots & biscuits</button></div><input class="search" type="search" aria-label="Rechercher une formation" placeholder="Rechercher une formation…"></div>`} ${home ? `<div class="course-chooser" data-cms-exclude><h3>Que voulez-vous apprendre à réaliser ?</h3><div>${courses.map((c,i)=>`<a class="btn outline small" href="#formation/${c.id}">${courseChoices[i]}</a>`).join('')}</div></div>` : ''}
+function catalog(home=false){return `<section class="section container"><div class="head"><div><p class="eyebrow">FORMATIONS VIDÉO</p><h2>Apprendre la pâtisserie</h2></div><p>Quatre modules vidéo pour débuter en pâtisserie. Découvrez le programme de chaque formation.</p></div>${home?'':`<div class="catalog-tools"><div class="filters" role="group" aria-label="Catégories"><button class="filter active" data-filter="all" aria-pressed="true">Toutes les formations</button><button class="filter" data-filter="cakes" aria-pressed="false">Gâteaux d’anniversaire</button><button class="filter" data-filter="commerce" aria-pressed="false">Pots, bûches et biscuits</button></div><input class="search" type="search" aria-label="Rechercher une formation" placeholder="Rechercher une formation…"></div>`} ${home ? `<div class="course-chooser" data-cms-exclude><h3>Que voulez-vous apprendre à réaliser ?</h3><div>${courses.map((c,i)=>`<a class="btn outline small" href="#formation/${c.id}">${courseChoices[i]}</a>`).join('')}</div></div>` : ''}
 <div class="cards" id="catalog">${courses.map(card).join('')}</div>${home?learningPath():''}<p class="meta" style="margin-top:20px">Programme validé · Photos d’illustration. Accès aux vidéos après validation.</p></section>`}
 const creations = [
   ["bouquet-rose", "Bouquet rose et ivoire", "Un gâteau d’anniversaire ivoire coiffé de sphères roses et d’un bouquet de fleurs.", 750, 1000],
@@ -226,18 +239,19 @@ function showcase() {
 const courseGoals = {
   chantilly:['Préparer des génoises de différentes textures','Réaliser une chantilly classique, au chocolat ou ferme','Monter un gâteau d’anniversaire à la chantilly'],
   'creme-au-beurre':['Préparer les génoises pour un gâteau à étages','Travailler la crème au beurre américaine et celle à la meringue suisse','Choisir une crème au beurre plus ferme pour la finition'],
-  'gateaux-en-pot':['Préparer un gâteau red velvet et des desserts en pot','Varier les pots au chocolat, aux trois laits ou au café','Préparer des biscuits au beurre et des cookies']
+  'gateaux-en-pot':['Préparer un gâteau red velvet et des desserts en pot','Varier les pots au chocolat, aux trois laits ou au café','Préparer des biscuits au beurre et des cookies'],
+  'buches-et-biscuits':['Réaliser une bûche à la vanille et une bûche au chocolat','Préparer des biscuits aux trois ingrédients','Réaliser des biscuits fourrés']
 };
-const courseChoices=['Gâteau à la chantilly','Gâteau à la crème au beurre','Desserts en pot et biscuits'];
+const courseChoices=['Gâteau à la chantilly','Gâteau à la crème au beurre','Desserts en pot et biscuits','Bûches et biscuits'];
 function learningPath() {
   return `<div class="learning-path" data-cms-exclude>
     <h3>Comment suivre une formation ?</h3>
-    <ol><li>Regardez l’introduction gratuite</li><li>Demandez l’accès au module</li><li>Suivez les leçons après validation</li></ol>
+    <ol><li>Consultez le programme du module</li><li>Demandez l’accès au module</li><li>Suivez les leçons après validation</li></ol>
     <a class="text-link" href="#faq">Questions sur les formations →</a>
   </div>`;
 }
 function discoveryGuide(course) {
-  const guide=[`DULCES VICTORIA — ${course.title}`,'','Objectifs',...courseGoals[course.id].map(goal=>'- '+goal),'','Avant de vous lancer','- Regardez l’introduction gratuite.','- Consultez les leçons et notez les ingrédients et le matériel indiqués par la formatrice.','- Préparez votre plan de travail et prévoyez un créneau pour pratiquer.','',`https://dulesvictoria.tech/#formation/${course.id}`].join('\n');
+  const guide=[`DULCES VICTORIA — ${course.title}`,'','Objectifs',...courseGoals[course.id].map(goal=>'- '+goal),'','Avant de vous lancer',...(course.hasFreePreview === false ? [] : ['- Regardez l’introduction gratuite.']),'- Consultez les leçons et notez les ingrédients et le matériel indiqués par la formatrice.','- Préparez votre plan de travail et prévoyez un créneau pour pratiquer.','',`https://dulesvictoria.tech/#formation/${course.id}`].join('\n');
   return `<a class="text-link" download="fiche-decouverte-${course.id}.txt" href="data:text/plain;charset=utf-8,${encodeURIComponent(guide)}">Télécharger la fiche découverte</a>`;
 }
 function home(){
@@ -271,7 +285,7 @@ function home(){
       <div>
         <p class="eyebrow">Formations Dulces Victoria</p>
         <h2 id="countdown-title">Fin de l’offre de lancement</h2>
-        <p>Découvrez les trois modules et envoyez votre demande d’accès. Chaque demande est validée par l’école.</p>
+        <p>Découvrez les quatre modules et envoyez votre demande d’accès. Chaque demande est validée par l’école.</p>
         <a class="btn" href="#formations">Voir les programmes</a>
       </div>
       <div data-cms-exclude>
@@ -296,20 +310,20 @@ const title=(label,heading,intro='')=>`<div class="container page-title"><p clas
 function coursePage(c) {
   const lessons = lessonCatalog[c.id];
   const request = `<button class="btn" data-enroll="${c.id}">Demander mon accès</button>`;
-  return `<section class="container course-preview" aria-labelledby="preview-title" data-cms-exclude>
+  return `${c.hasFreePreview === false ? '' : `<section class="container course-preview" aria-labelledby="preview-title" data-cms-exclude>
     <a class="text-link" href="#formations">← Toutes les formations</a>
     <div class="course-preview-heading">
       <p class="eyebrow">Module ${Number(c.number)} · Aperçu gratuit</p>
       <h2 id="preview-title">Introduction à la formation</h2>
     </div>
     <video class="course-preview-video" controls playsinline preload="none" poster="${studentPhoto(c)}" aria-labelledby="preview-title" src="/intros/${c.id}.mp4"></video>
-  </section>
+  </section>`}
   <section class="container section course-intro">
     <div><p class="eyebrow">Module ${c.number} · Débutant</p><h1>${c.title}</h1><p>${c.short}</p>
-      <ul class="course-facts"><li>${lessons.length} leçons vidéo</li><li>${courseDuration(c)}</li><li>En français</li></ul>
+      <ul class="course-facts"><li>${lessons.length} leçons vidéo</li>${courseDuration(c) ? `<li>${courseDuration(c)}</li>` : ''}<li>En français</li></ul>
       <div class="actions">${request}<button class="btn outline" type="button" data-view-program>Voir le programme ↓</button></div>
     </div>
-    <img src="${studentPhoto(c)}" alt="Création Dulces Victoria" width="1100" height="800" fetchpriority="high">
+    <img src="${studentPhoto(c)}" alt="${c.hasFreePreview === false ? c.alt : 'Création Dulces Victoria'}" width="1100" height="800" fetchpriority="high">
   </section>
   <section class="container section course-detail" id="course-program" aria-label="Programme de la formation">
     <div>
@@ -328,7 +342,7 @@ function coursePage(c) {
       ${request}<p class="meta course-terms">L’école traite les demandes manuellement. Aucun paiement en ligne.</p>
       <div class="course-questions" data-cms-exclude>
         <details><summary>Faut-il déjà savoir pâtisser ?</summary><p>Ce module est conçu pour les débutants.</p></details>
-        <details><summary>Quand pourrai-je regarder les leçons ?</summary><p>L’introduction est accessible dès maintenant. Les leçons s’ouvrent dans votre espace étudiant après validation de votre demande.</p></details>
+        <details><summary>Quand pourrai-je regarder les leçons ?</summary><p>${c.hasFreePreview === false ? '' : 'L’introduction est accessible dès maintenant. '}Les leçons s’ouvrent dans votre espace étudiant après validation de votre demande.</p></details>
       </div>
     </aside>
   </section>
@@ -341,7 +355,7 @@ function coursePage(c) {
     <div class="cards">${courses.filter(other=>other.id!==c.id).map(card).join('')}</div>
   </section>`;
 }
-const faqItems=[['Dois-je déjà savoir faire de la pâtisserie ?','Ces trois modules sont conçus pour les débutants. Ils abordent les préparations de base et des techniques accessibles.'],['Quel module choisir ?','Choisissez le module 1 pour les gâteaux à la chantilly, le module 2 pour les crèmes au beurre et le module 3 pour les gâteaux en pot et les biscuits. Le programme détaillé de chaque module est consultable librement.'],['Comment obtenir l’accès à une formation ?','Créez un compte puis envoyez une demande pour le module souhaité. L’école valide ensuite votre accès. Seuls les contenus publiés et autorisés apparaissent dans votre espace.'],['Quels sont les tarifs et les moyens de paiement ?','L’offre affiche 19 990 FCFA au lieu de 50 000 FCFA pour chaque formation. Contactez l’école pour les modalités de paiement. Aucun règlement n’est demandé sur ce site tant que ces modalités ne sont pas publiées.'],['Les cours sont-ils déjà disponibles en vidéo ?','Le programme des trois modules est disponible. Les vidéos seront accessibles dans l’espace étudiant à mesure de leur publication et après validation de votre inscription.'],['Puis-je apprendre depuis mon téléphone ?','L’interface s’adapte au téléphone, à la tablette et à l’ordinateur. Une connexion Internet est nécessaire pour accéder à votre compte et consulter les vidéos.'],['Une formation garantit-elle des ventes ?','Le module 3 rassemble des recettes adaptées à un projet de petite activité. Les revenus dépendent de vos coûts, de vos prix, de la demande et de votre organisation. Aucun revenu n’est garanti.']];
+const faqItems=[['Dois-je déjà savoir faire de la pâtisserie ?','Ces quatre modules sont conçus pour les débutants. Ils abordent les préparations de base et des techniques accessibles.'],['Quel module choisir ?','Choisissez le module 1 pour les gâteaux à la chantilly, le module 2 pour les crèmes au beurre et le module 3 pour les gâteaux en pot et les biscuits, ou le module 4 pour les bûches et les biscuits fourrés. Le programme détaillé de chaque module est consultable librement.'],['Comment obtenir l’accès à une formation ?','Créez un compte puis envoyez une demande pour le module souhaité. L’école valide ensuite votre accès. Seuls les contenus publiés et autorisés apparaissent dans votre espace.'],['Quels sont les tarifs et les moyens de paiement ?','L’offre affiche 19 990 FCFA au lieu de 50 000 FCFA pour chaque formation. Contactez l’école pour les modalités de paiement. Aucun règlement n’est demandé sur ce site tant que ces modalités ne sont pas publiées.'],['Les cours sont-ils déjà disponibles en vidéo ?','Le programme des quatre modules est disponible. Les vidéos seront accessibles dans l’espace étudiant à mesure de leur publication et après validation de votre inscription.'],['Puis-je apprendre depuis mon téléphone ?','L’interface s’adapte au téléphone, à la tablette et à l’ordinateur. Une connexion Internet est nécessaire pour accéder à votre compte et consulter les vidéos.'],['Une formation garantit-elle des ventes ?','Le module 3 rassemble des recettes adaptées à un projet de petite activité. Les revenus dépendent de vos coûts, de vos prix, de la demande et de votre organisation. Aucun revenu n’est garanti.']];
 function faq(){return title('ON VOUS RÉPOND','Un peu de clarté.<br><em>Beaucoup d’envie.</em>')+`<section class="container section" style="padding-top:0;max-width:850px"><div class="faq-list">${faqItems.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>`}
 const googleIcon = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="#4285f4" d="M21.8 12.2c0-.7-.1-1.4-.2-2.1H12v4h5.5a4.7 4.7 0 0 1-2 3v2.6h3.3c2-1.8 3-4.4 3-7.5Z"/><path fill="#34a853" d="M12 22c2.7 0 5-1 6.8-2.3l-3.3-2.6c-.9.6-2.1 1-3.5 1-2.6 0-4.9-1.8-5.7-4.2H3v2.7a10 10 0 0 0 9 5.4Z"/><path fill="#fbbc05" d="M6.3 13.9a6 6 0 0 1 0-3.8V7.4H3a10 10 0 0 0 0 9.2l3.3-2.7Z"/><path fill="#ea4335" d="M12 6c1.5 0 2.9.5 3.9 1.5l2.9-2.8A9.6 9.6 0 0 0 12 2a10 10 0 0 0-9 5.4l3.3 2.7A6 6 0 0 1 12 6Z"/></svg>';
 const passwordEye = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/><path class="eye-slash" d="m4 4 16 16"/></svg>';
@@ -456,7 +470,9 @@ async function connectStudentEnrollments(user, initial) {
   } catch { if (studentEnrollmentUser === user) stopWatchingStudent(); }
 }
 const studentPhotos = {chantilly:'petites-voitures', 'creme-au-beurre':'licorne-doree', 'gateaux-en-pot':'desserts-en-pot'};
-const studentPhoto = course => `/creations/gateau-${studentPhotos[course.id]}.webp`;
+const studentPhoto = course => studentPhotos[course.id]
+  ? `/creations/gateau-${studentPhotos[course.id]}.webp`
+  : photo(course.image);
 const hasAccess = enrollment => enrollment?.status === 'active' &&
   (!enrollment.expiresAt || enrollment.expiresAt.toMillis() > Date.now());
 const lessonLink = (id, lesson) => `#espace/${id}/${encodeURIComponent(lesson.id)}`;
@@ -471,7 +487,7 @@ function studentCard(course, enrollment, completed) {
     : !enrollment ? `<button class="btn small" data-enroll="${course.id}">Demander mon inscription →</button>`
     : enrollment.status === 'pending' ? '<p class="meta">L’école examine votre demande.</p>'
     : '<a class="text-link" href="#contact">Contacter l’école →</a>';
-  return `<article class="student-card"><img src="${studentPhoto(course)}" alt="Création Dulces Victoria" loading="lazy" width="480" height="320">
+  return `<article class="student-card"><img src="${studentPhoto(course)}" alt="${course.hasFreePreview === false ? course.alt : 'Création Dulces Victoria'}" loading="lazy" width="480" height="320">
     <div class="student-card-body"><div class="student-card-meta"><span class="eyebrow">Module ${course.number}</span>${status ? `<span class="student-status">${status}</span>` : ''}</div>
     <h2>${course.title}</h2><p>${course.short}</p>
     <p class="student-metadata"><strong>${count} leçons vidéo</strong><span>${courseDuration(course)}</span></p>
@@ -564,7 +580,7 @@ function renderStudentModule(course, lessons, done, encodedId) {
     main.innerHTML = `<div class="container learning-page">${back}<div class="module-hero">
       <div><p class="eyebrow">Module ${course.number}</p><h1>${course.title}</h1><p>${course.short}</p>
       <p class="student-metadata"><strong>${lessons.length} leçons</strong><span>${courseDuration(course)}</span></p></div>
-      <img src="${studentPhoto(course)}" alt="Création Dulces Victoria" width="480" height="320"></div>
+      <img src="${studentPhoto(course)}" alt="${course.hasFreePreview === false ? course.alt : 'Création Dulces Victoria'}" width="480" height="320"></div>
       <h2>Leçons du module</h2>${lessons.length ? lessonRows(course,lessons,done) : '<p class="notice">Les leçons apparaîtront ici après leur publication.</p>'}</div>`;
     return;
   }
@@ -717,7 +733,7 @@ function adminStudentPanel(students) {
     }).join('') : '<p>Aucun profil étudiant enregistré.</p>'}
   </section>`;
 }
-async function adminPage(){if(!currentUser||!admin){main.innerHTML=adminGate();return}const user=currentUser;main.innerHTML='<div class="loading">Chargement de l’administration…</div>';try{const data=await backend.adminGetData();if(location.hash!=='#admin'||currentUser!==user||!admin)return;main.innerHTML=`<div class="container dashboard"><div class="dashboard-head"><h1>Le bureau <em>de l’école.</em></h1><a href="#espace" class="btn outline small">Espace étudiant</a></div><div class="panel" id="demandes"><h3>Demandes & accès</h3><p id="admin-pending" role="status"></p><button type="button" class="text-link" id="enable-admin-notifications">Activer les alertes du navigateur</button> <button class="text-link" type="button" data-refresh>Actualiser les demandes</button><p>Contrôlez le module demandé, puis cliquez sur Autoriser. L’accès est manuel et aucun règlement n’est demandé sur le site.</p>${data.enrollments?.length?data.enrollments.map(e=>`<div class="lesson-row"><div><strong>${escape(e.displayName||e.email||e.userId||e.uid)}</strong><div class="meta">${escape(e.email||'')} · ${escape(courses.find(c=>c.id===e.courseId)?.title||e.courseId)} · ${escape(({pending:'En attente',active:'Actif',revoked:'Retiré'})[e.status]||e.status)}</div></div><div class="actions">${e.status!=='active'?`<button class="btn small" data-decision="active" data-id="${escape(e.id)}">Autoriser</button>`:''}${e.status!=='revoked'?`<button class="btn outline small" data-decision="revoked" data-id="${escape(e.id)}">${e.status==='pending'?'Refuser':'Retirer l’accès'}</button>`:''}</div></div>`).join(''):'<p>Aucune demande pour le moment.</p>'}</div>${adminStudentPanel(data.students)}<div class="panel"><h3>Catalogue vidéo</h3><p>Associez les vidéos privées du catalogue initial aux trois modules. Les leçons déjà enregistrées restent en place.</p><button type="button" class="btn small" id="initialize-catalog">Synchroniser les leçons vidéo</button><p role="status" id="catalog-feedback"></p></div><div class="panel"><h3>Publier ou modifier une leçon</h3><p class="meta">Faites d’abord importer et convertir le fichier vidéo sur le serveur privé de l’école. Saisissez ci-dessous l’identifiant de la vidéo généré à l’import, puis enregistrez la leçon. Pour modifier une leçon, reprenez son identifiant de leçon existant.</p><form id="lesson-form"><div class="form-grid"><label>Module<select name="course">${courses.map(c=>`<option value="${c.id}">${c.title}</option>`).join('')}</select></label><label>Identifiant de la leçon<input name="id" required pattern="[a-z0-9-]+" placeholder="ex. genoise-classique" maxlength="80"></label><label>Titre<input name="title" required maxlength="200"></label><label>Partie du programme<input name="module" required maxlength="200"></label><label>Durée<input name="duration" required maxlength="80" placeholder="ex. 12 min"></label><label>Ordre<input name="order" type="number" required min="1" max="999" value="1"></label></div><label>Identifiant de la vidéo<input name="videoAssetId" required pattern="[a-zA-Z0-9_\\-]+" maxlength="128"></label><button class="btn" type="submit">Enregistrer la leçon</button><p role="status" id="admin-feedback"></p></form></div></div>`;const seed = $('#initialize-catalog');
+async function adminPage(){if(!currentUser||!admin){main.innerHTML=adminGate();return}const user=currentUser;main.innerHTML='<div class="loading">Chargement de l’administration…</div>';try{const data=await backend.adminGetData();if(location.hash!=='#admin'||currentUser!==user||!admin)return;main.innerHTML=`<div class="container dashboard"><div class="dashboard-head"><h1>Le bureau <em>de l’école.</em></h1><a href="#espace" class="btn outline small">Espace étudiant</a></div><div class="panel" id="demandes"><h3>Demandes & accès</h3><p id="admin-pending" role="status"></p><button type="button" class="text-link" id="enable-admin-notifications">Activer les alertes du navigateur</button> <button class="text-link" type="button" data-refresh>Actualiser les demandes</button><p>Contrôlez le module demandé, puis cliquez sur Autoriser. L’accès est manuel et aucun règlement n’est demandé sur le site.</p>${data.enrollments?.length?data.enrollments.map(e=>`<div class="lesson-row"><div><strong>${escape(e.displayName||e.email||e.userId||e.uid)}</strong><div class="meta">${escape(e.email||'')} · ${escape(courses.find(c=>c.id===e.courseId)?.title||e.courseId)} · ${escape(({pending:'En attente',active:'Actif',revoked:'Retiré'})[e.status]||e.status)}</div></div><div class="actions">${e.status!=='active'?`<button class="btn small" data-decision="active" data-id="${escape(e.id)}">Autoriser</button>`:''}${e.status!=='revoked'?`<button class="btn outline small" data-decision="revoked" data-id="${escape(e.id)}">${e.status==='pending'?'Refuser':'Retirer l’accès'}</button>`:''}</div></div>`).join(''):'<p>Aucune demande pour le moment.</p>'}</div>${adminStudentPanel(data.students)}<div class="panel"><h3>Catalogue vidéo</h3><p>Associez les vidéos privées du catalogue initial aux quatre modules. Les leçons déjà enregistrées restent en place.</p><button type="button" class="btn small" id="initialize-catalog">Synchroniser les leçons vidéo</button><p role="status" id="catalog-feedback"></p></div><div class="panel"><h3>Publier ou modifier une leçon</h3><p class="meta">Faites d’abord importer et convertir le fichier vidéo sur le serveur privé de l’école. Saisissez ci-dessous l’identifiant de la vidéo généré à l’import, puis enregistrez la leçon. Pour modifier une leçon, reprenez son identifiant de leçon existant.</p><form id="lesson-form"><div class="form-grid"><label>Module<select name="course">${courses.map(c=>`<option value="${c.id}">${c.title}</option>`).join('')}</select></label><label>Identifiant de la leçon<input name="id" required pattern="[a-z0-9-]+" placeholder="ex. genoise-classique" maxlength="80"></label><label>Titre<input name="title" required maxlength="200"></label><label>Partie du programme<input name="module" required maxlength="200"></label><label>Durée<input name="duration" required maxlength="80" placeholder="ex. 12 min"></label><label>Ordre<input name="order" type="number" required min="1" max="999" value="1"></label></div><label>Identifiant de la vidéo<input name="videoAssetId" required pattern="[a-zA-Z0-9_\\-]+" maxlength="128"></label><button class="btn" type="submit">Enregistrer la leçon</button><p role="status" id="admin-feedback"></p></form></div></div>`;const seed = $('#initialize-catalog');
 seed.onclick = async () => {
   const feedback = $('#catalog-feedback');
   seed.disabled = true;
@@ -765,7 +781,7 @@ $('#enable-admin-notifications').onclick = async e => {
   } catch { toast('Les alertes restent visibles dans le tableau de bord.'); }
 };
 $('#lesson-form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('button');b.disabled=true;try{await backend.adminSaveLesson(f.get('course'),{id:f.get('id'),title:f.get('title'),order:Number(f.get('order')),module:f.get('module'),duration:f.get('duration'),videoAssetId:f.get('videoAssetId')});$('#admin-feedback').textContent='Leçon enregistrée.'}catch(err){$('#admin-feedback').textContent=errorMessage(err)}finally{b.disabled=false}}}catch(err){if(location.hash!=='#admin'||currentUser!==user||!admin)return;main.innerHTML=title('ADMINISTRATION','Chargement impossible.')+`<p class="container error">${errorMessage(err)}</p>`}}
-const legal={mentions:['MENTIONS LÉGALES','Informations sur l’éditeur.',`<h2>DULCES VICTORIA</h2><p>Entreprise de pâtisserie représentée par Mme RONINE WAKEU.</p><h2>Informations en cours de validation</h2><p>Dulces Victoria est située en Guinée équatoriale. Les coordonnées figurent sur la <a href="#contact">page Contact</a>. La raison sociale complète, le siège et l’immatriculation restent à confirmer.</p><h2>Hébergement et services</h2><p>Le site principal est hébergé par Hostinger. Il a été conçu par Leaders Marketing Agency. Les comptes, demandes d’accès et contenus pédagogiques utilisent Google Firebase lorsque ces services sont activés.</p><h2>Illustrations</h2><p>La photo de couverture est une illustration générée. Des photos d’illustration proviennent également d’Unsplash.</p>`],confidentialite:['CONFIDENTIALITÉ','Vos données, avec attention.',`<h2>Données nécessaires</h2><p>Lorsque la plateforme est activée, la création de compte utilise votre nom, votre téléphone, votre pays et votre adresse e-mail. Le mot de passe est géré par Firebase Authentication. Les demandes d’inscription, droits d’accès et leçons terminées sont enregistrés pour fournir le service de formation.</p><h2>Accès aux informations</h2><p>Vous accédez aux informations de votre propre compte. L’équipe autorisée de l’école peut examiner les demandes et gérer les accès. Les données sont traitées au moyen de Google Firebase et de l’hébergement Hostinger.</p><h2>Stockage sur votre appareil</h2><p>Firebase peut conserver une session d’authentification sur votre navigateur pour permettre la connexion. Aucun outil publicitaire ni mesure d’audience facultative n’est ajouté à cette version du site. Les images d’illustration sont chargées depuis Unsplash.</p><h2>Vos demandes</h2><p>Pour demander l’accès, la rectification ou la suppression de vos données, consulte la <a href="#contact">page Contact</a>. La durée de conservation et les modalités juridiques complètes restent à valider par DULCES VICTORIA.</p>`],conditions:['CONDITIONS D’ACCÈS','Apprendre dans un cadre clair.',`<h2>Programmes et disponibilité</h2><p>Le site présente trois programmes pour débutants. Les durées, dates d’ouverture, supports et modalités de paiement restent à confirmer par l’école. Un programme affiché ne signifie pas que toutes ses vidéos sont déjà publiées.</p><h2>Compte et accès</h2><p>Chaque apprenant dispose d’un compte personnel. La demande d’inscription est transmise à l’école. L’accès aux contenus nécessite une autorisation de l’équipe et peut être suspendu. Ne partagez pas vos identifiants.</p><h2>Aucun paiement sur cette version</h2><p>Aucun paiement n’est encaissé par le site. Une demande d’inscription ne constitue pas une commande payante. Les modalités de vente, de remboursement et d’accès dans le temps doivent être communiquées et acceptées avant toute vente.</p><h2>Contenus pédagogiques</h2><p>Les vidéos et ressources sont destinées à l’apprentissage personnel de l’utilisateur autorisé. Leur reproduction ou leur diffusion nécessite l’accord du titulaire des droits.</p><h2>Projet professionnel</h2><p>Les formations transmettent des techniques de pâtisserie. Aucun résultat commercial ni revenu n’est garanti. Les conditions complètes seront finalisées par l’éditeur avant l’ouverture commerciale.</p>`]};
+const legal={mentions:['MENTIONS LÉGALES','Informations sur l’éditeur.',`<h2>DULCES VICTORIA</h2><p>Entreprise de pâtisserie représentée par Mme RONINE WAKEU.</p><h2>Informations en cours de validation</h2><p>Dulces Victoria est située en Guinée équatoriale. Les coordonnées figurent sur la <a href="#contact">page Contact</a>. La raison sociale complète, le siège et l’immatriculation restent à confirmer.</p><h2>Hébergement et services</h2><p>Le site principal est hébergé par Hostinger. Il a été conçu par Leaders Marketing Agency. Les comptes, demandes d’accès et contenus pédagogiques utilisent Google Firebase lorsque ces services sont activés.</p><h2>Illustrations</h2><p>La photo de couverture est une illustration générée. Des photos d’illustration proviennent également d’Unsplash.</p>`],confidentialite:['CONFIDENTIALITÉ','Vos données, avec attention.',`<h2>Données nécessaires</h2><p>Lorsque la plateforme est activée, la création de compte utilise votre nom, votre téléphone, votre pays et votre adresse e-mail. Le mot de passe est géré par Firebase Authentication. Les demandes d’inscription, droits d’accès et leçons terminées sont enregistrés pour fournir le service de formation.</p><h2>Accès aux informations</h2><p>Vous accédez aux informations de votre propre compte. L’équipe autorisée de l’école peut examiner les demandes et gérer les accès. Les données sont traitées au moyen de Google Firebase et de l’hébergement Hostinger.</p><h2>Stockage sur votre appareil</h2><p>Firebase peut conserver une session d’authentification sur votre navigateur pour permettre la connexion. Aucun outil publicitaire ni mesure d’audience facultative n’est ajouté à cette version du site. Les images d’illustration sont chargées depuis Unsplash.</p><h2>Vos demandes</h2><p>Pour demander l’accès, la rectification ou la suppression de vos données, consulte la <a href="#contact">page Contact</a>. La durée de conservation et les modalités juridiques complètes restent à valider par DULCES VICTORIA.</p>`],conditions:['CONDITIONS D’ACCÈS','Apprendre dans un cadre clair.',`<h2>Programmes et disponibilité</h2><p>Le site présente quatre programmes pour débutants. Les durées, dates d’ouverture, supports et modalités de paiement restent à confirmer par l’école. Un programme affiché ne signifie pas que toutes ses vidéos sont déjà publiées.</p><h2>Compte et accès</h2><p>Chaque apprenant dispose d’un compte personnel. La demande d’inscription est transmise à l’école. L’accès aux contenus nécessite une autorisation de l’équipe et peut être suspendu. Ne partagez pas vos identifiants.</p><h2>Aucun paiement sur cette version</h2><p>Aucun paiement n’est encaissé par le site. Une demande d’inscription ne constitue pas une commande payante. Les modalités de vente, de remboursement et d’accès dans le temps doivent être communiquées et acceptées avant toute vente.</p><h2>Contenus pédagogiques</h2><p>Les vidéos et ressources sont destinées à l’apprentissage personnel de l’utilisateur autorisé. Leur reproduction ou leur diffusion nécessite l’accord du titulaire des droits.</p><h2>Projet professionnel</h2><p>Les formations transmettent des techniques de pâtisserie. Aucun résultat commercial ni revenu n’est garanti. Les conditions complètes seront finalisées par l’éditeur avant l’ouverture commerciale.</p>`]};
 function contact(){
   return title('CONTACT','Contactez Dulces Victoria.','Guinée équatoriale')+`
     <section class="container section contact-layout">
@@ -795,7 +811,7 @@ if(route==='accueil')main.innerHTML=home();else if(route==='creations')main.inne
 const cmsLabels = {
   accueil:'Accueil', creations:'Nos créations', formations:'Formations',
   'formation/chantilly':'Programme Chantilly', 'formation/creme-au-beurre':'Programme Crème au beurre',
-  'formation/gateaux-en-pot':'Programme Gâteaux en pot', 'a-propos':'Notre méthode',
+  'formation/gateaux-en-pot':'Programme Gâteaux en pot', 'formation/buches-et-biscuits':'Programme Bûches et biscuits', 'a-propos':'Notre méthode',
   contact:'Contact', faq:'Questions fréquentes', mentions:'Mentions légales',
   confidentialite:'Confidentialité', conditions:'Conditions d’accès',
   espace:'Connexion de l’espace étudiant', admin:'En-tête de l’administration',

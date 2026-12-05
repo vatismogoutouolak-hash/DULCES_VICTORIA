@@ -1,6 +1,6 @@
 const VERSION = '12.6.0';
 let setup;
-const allowedCourses = ['chantilly', 'creme-au-beurre', 'gateaux-en-pot'];
+const allowedCourses = ['chantilly', 'creme-au-beurre', 'gateaux-en-pot', 'buches-et-biscuits'];
 export async function backendReady() {
   if (!setup) setup = (async () => {
     try {

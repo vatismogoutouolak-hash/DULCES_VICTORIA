@@ -2,7 +2,7 @@ import {mkdir,stat,rename,rm} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {resolve,join} from 'node:path';
 const [input,course,lesson,rootArg]=process.argv.slice(2);
-if(!input||!['chantilly','creme-au-beurre','gateaux-en-pot'].includes(course)||!/^[a-z0-9-]{1,80}$/.test(lesson||'')||!rootArg){console.error('Usage: node scripts/prepare-video.mjs SOURCE COURSE LESSON PRIVATE_VIDEO_ROOT');process.exit(1);}
+if(!input||!['chantilly','creme-au-beurre','gateaux-en-pot','buches-et-biscuits'].includes(course)||!/^[a-z0-9-]{1,80}$/.test(lesson||'')||!rootArg){console.error('Usage: node scripts/prepare-video.mjs SOURCE COURSE LESSON PRIVATE_VIDEO_ROOT');process.exit(1);}
 const root=resolve(rootArg),target=join(root,'courses',course,lesson),source=resolve(input);
 if(!(await stat(source)).isFile())throw new Error('Source must be a regular file');
 try{await stat(target);throw new Error('Destination exists; choose a new lesson ID to preserve existing videos');}catch(e){if(e.code!=='ENOENT')throw e;}

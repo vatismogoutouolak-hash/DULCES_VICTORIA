@@ -14,7 +14,7 @@ export default async function handler(req,res) {
   const {courseId,lessonId}=req.body || {};
   const advanced=process.env.FIRESTORE_ACCESS_MODEL==='advanced';
   const validLesson=advanced?/^[A-Za-z0-9_-]{1,128}$/:/^[a-z0-9-]{1,80}$/;
-  if(!['chantilly','creme-au-beurre','gateaux-en-pot'].includes(courseId) || typeof lessonId!=='string' || !validLesson.test(lessonId)) return res.status(400).json({error:'Leçon invalide.'});
+  if(!['chantilly','creme-au-beurre','gateaux-en-pot','buches-et-biscuits'].includes(courseId) || typeof lessonId!=='string' || !validLesson.test(lessonId)) return res.status(400).json({error:'Leçon invalide.'});
   try {
     let identity, path, storage, keylessGrant;
     if (keyless) {

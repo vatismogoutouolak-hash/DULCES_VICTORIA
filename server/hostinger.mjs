@@ -15,7 +15,8 @@ const LEGACY = new Map([
   ['/inscription.html','#inscription'], ['/espace.html','#espace'], ['/administration.html','#admin'],
   ['/formations.html','#formations'], ['/creations.html','#creations'], ['/ecole.html','#a-propos'], ['/aide.html','#faq'],
   ['/formation-chantilly.html','#formation/chantilly'], ['/formation-creme-au-beurre.html','#formation/creme-au-beurre'],
-  ['/formation-gateaux-en-pot.html','#formation/gateaux-en-pot']
+  ['/formation-gateaux-en-pot.html','#formation/gateaux-en-pot'],
+  ['/formation-buches-et-biscuits.html','#formation/buches-et-biscuits']
 ]);
 const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',txt:'text/plain; charset=utf-8',webp:'image/webp'};
 const SECURITY={

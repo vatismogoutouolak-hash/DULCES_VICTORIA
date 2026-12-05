@@ -1,6 +1,6 @@
 # DULCES VICTORIA
 
-Site de l’école de pâtisserie: catalogue des trois formations, programmes détaillés, recherche et filtres, espace étudiant et administration.
+Site de l’école de pâtisserie: catalogue des quatre formations, programmes détaillés, recherche et filtres, espace étudiant et administration.
 
 ## Architecture
 
