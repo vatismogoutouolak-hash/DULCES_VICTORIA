@@ -11,7 +11,7 @@ export const courses=[{id:'chantilly',number:'01',category:'cakes',title:'Gâtea
   groups:[['Les bûches',['Bûche à la vanille','Bûche au chocolat']],['Les biscuits',['Biscuits aux 3 ingrédients','Biscuits fourrés']]],
   count:4, hasFreePreview:false
 }];
-// Durations measured from complete HLS playlists on the private video volume.
+// Durations measured from the video files or complete HLS playlists.
 const lessonCatalog = {
   chantilly: [
     ['introduction','Introduction',60], ['genoise-classique','Génoise classique',912],
@@ -33,28 +33,27 @@ const lessonCatalog = {
     ['bonus-biscuits-au-beurre','Biscuits au beurre',905], ['bonus-cookies-aux-pepites-de-chocolat','Cookies aux pépites de chocolat',660]
   ],
   'buches-et-biscuits': [
-    ['buche-a-la-vanille','Bûche à la vanille'],
-    ['buche-au-chocolat','Bûche au chocolat'],
-    ['biscuits-aux-3-ingredients','Biscuits aux 3 ingrédients'],
-    ['biscuits-fourres','Biscuits fourrés']
+    ['buche-a-la-vanille','Bûche à la vanille',1906],
+    ['buche-au-chocolat','Bûche au chocolat',1563],
+    ['biscuits-aux-3-ingredients','Biscuits aux 3 ingrédients',730],
+    ['biscuits-fourres','Biscuits fourrés',1342]
   ]
 };
 function formatDuration(seconds) {
-  if (!Number.isFinite(seconds)) return '';
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor(seconds / 60) % 60;
   return [hours && `${hours} h`, minutes && `${minutes} min`, seconds % 60 && `${seconds % 60} s`].filter(Boolean).join(' ');
 }
 function courseDuration(c) {
-  return formatDuration(lessonCatalog[c.id].reduce((total, lesson) => total + (lesson[2] ?? 0), 0));
+  return formatDuration(lessonCatalog[c.id].reduce((total, lesson) => total + lesson[2], 0));
 }
 function initialCatalog() {
   return courses.map(c => ({
     id:c.id,
     course:{ title:c.title, description:c.short, category:c.category, level:'Débutant',
-      duration:courseDuration(c) || 'À préciser', price:19990, image:new URL(studentPhoto(c),location.origin).href, status:'published' },
+      duration:courseDuration(c), price:19990, image:new URL(studentPhoto(c),location.origin).href, status:'published' },
     lessons:lessonCatalog[c.id].map(([videoAssetId, title, seconds], order) => ({
-      title, videoAssetId, order:order+1, module:c.title, duration:formatDuration(seconds) || 'À préciser'
+      title, videoAssetId, order:order+1, module:c.title, duration:formatDuration(seconds)
     }))
   }));
 }
@@ -320,7 +319,7 @@ function coursePage(c) {
   </section>`}
   <section class="container section course-intro">
     <div><p class="eyebrow">Module ${c.number} · Débutant</p><h1>${c.title}</h1><p>${c.short}</p>
-      <ul class="course-facts"><li>${lessons.length} leçons vidéo</li>${courseDuration(c) ? `<li>${courseDuration(c)}</li>` : ''}<li>En français</li></ul>
+      <ul class="course-facts"><li>${lessons.length} leçons vidéo</li><li>${courseDuration(c)}</li><li>En français</li></ul>
       <div class="actions">${request}<button class="btn outline" type="button" data-view-program>Voir le programme ↓</button></div>
     </div>
     <img src="${studentPhoto(c)}" alt="${c.hasFreePreview === false ? c.alt : 'Création Dulces Victoria'}" width="1100" height="800" fetchpriority="high">
