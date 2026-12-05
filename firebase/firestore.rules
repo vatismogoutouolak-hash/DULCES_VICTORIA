@@ -28,9 +28,10 @@ service cloud.firestore {
    ) && get(/databases/$(database)/documents/courses/$(cid)).data.status == 'published';
   }
   function validCourseAccess(enrollment,cid) {
-   let expiry = enrollment.get('expiresAt', null);
-   return enrollment.userId == request.auth.uid && enrollment.courseId == cid
-    && enrollment.status == 'active' && (expiry == null || (expiry is timestamp && request.time < expiry));
+   let expiry = enrollment is map ? enrollment.get('expiresAt', null) : null;
+   return enrollment is map && enrollment.get('userId', null) == request.auth.uid
+    && enrollment.get('courseId', null) == cid && enrollment.get('status', null) == 'active'
+    && (expiry == null || (expiry is timestamp && request.time < expiry));
   }
   function lessonValid(d) {
    return d.keys().hasAll(['title','module','order','duration','videoAssetId','createdAt','updatedAt']) && d.keys().hasOnly(['title','module','order','duration','videoAssetId','createdAt','updatedAt'])
