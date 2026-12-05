@@ -34,14 +34,18 @@ export default async function handler(req,res) {
     res.setHeader('Content-Type',TYPES[extension]);
     if(extension==='m3u8') {
       if(size>1024*1024) return res.status(413).end();
+      if(req.method==='HEAD') return res.status(200).end();
       const [data]=await file.download();
       const manifest=rewriteManifest(data.toString('utf8'),asset,token);
-      return req.method==='HEAD'?res.status(200).end():res.status(200).send(manifest);
+      return res.status(200).send(manifest);
     }
     let start=0,end=size-1;
     if(req.headers.range) {
       const range=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
-      if(!range || (!range[1]&&!range[2])) return res.status(416).end();
+      if(!range || (!range[1]&&!range[2])) {
+        res.setHeader('Content-Range',`bytes */${size}`);
+        return res.status(416).end();
+      }
       if(!range[1]) {start=Math.max(0,size-Number(range[2]));} else {start=Number(range[1]);if(range[2])end=Math.min(end,Number(range[2]));}
       if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>=size||end<start) {res.setHeader('Content-Range',`bytes */${size}`);return res.status(416).end();}
     }
@@ -56,7 +60,12 @@ export default async function handler(req,res) {
     if(req.method==='HEAD')return res.end();
     const stream=file.createReadStream({start,end});
     res.on('close',()=>stream.destroy());
-    stream.on('error',()=>{if(!res.headersSent)res.status(502).end();else res.destroy();});
+    stream.on('error',()=>{
+      if(res.headersSent) return res.destroy();
+      res.removeHeader('Content-Length');
+      res.removeHeader('Content-Range');
+      return res.status(502).end();
+    });
     stream.pipe(res);
   } catch {if(!res.headersSent)return res.status(404).json({error:'Segment indisponible.'});res.destroy();}
 }

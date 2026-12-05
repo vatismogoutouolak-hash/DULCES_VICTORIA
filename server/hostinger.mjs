@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {isIP} from 'node:net';
 import {readFile,realpath,stat} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {resolve,dirname,relative,sep,isAbsolute} from 'node:path';
@@ -19,6 +20,11 @@ const LEGACY = new Map([
   ['/formation-buches-et-biscuits.html','#formation/buches-et-biscuits']
 ]);
 const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',txt:'text/plain; charset=utf-8',webp:'image/webp'};
+const API=new Map([
+  ['/api/config',{handler:config,limit:180}],
+  ['/api/video',{handler:video,limit:60}],
+  ['/api/stream',{handler:stream,limit:720}]
+]);
 const SECURITY={
   'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'strict-origin-when-cross-origin',
   'Permissions-Policy':'camera=(), microphone=(), geolocation=()',
@@ -31,20 +37,23 @@ function adapter(res){
 }
 function clientIP(req){
   const address=req.socket.remoteAddress || 'unknown';
-  // Only a loopback reverse proxy may supply a client address. Nginx must overwrite this header.
+  // Only a loopback reverse proxy may supply a client address. It must overwrite this header.
   if(process.env.TRUST_LOOPBACK_PROXY==='true' && ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(address)) {
     const forwarded=req.headers['x-real-ip'];
-    if(typeof forwarded==='string' && /^[a-fA-F0-9:.]{3,64}$/.test(forwarded))return forwarded;
+    if(typeof forwarded==='string' && isIP(forwarded))return forwarded;
   }
   return address;
 }
 function limiter(){
   const counters=new Map();
-  return (req,route)=>{
+  let nextSweep=0;
+  return (req,route,limit)=>{
     const now=Date.now();
-    if(counters.size>10000)for(const [key,value]of counters)if(value.until<=now)counters.delete(key);
+    if(now>=nextSweep){
+      for(const [key,value]of counters)if(value.until<=now)counters.delete(key);
+      nextSweep=now+5000;
+    }
     // Independent limits accommodate HLS segments while bounding token generation.
-    const limit=route==='/api/stream'?720:route==='/api/video'?60:180;
     const key=`${clientIP(req)}:${route}`;
     let item=counters.get(key);
     if(!item || item.until<=now){if(counters.size>=20000)return false;item={count:0,until:now+60000};counters.set(key,item);}
@@ -54,7 +63,8 @@ function limiter(){
 async function parseJSON(req){
   const length=Number(req.headers['content-length']);
   if(Number.isFinite(length) && length>16384)throw Object.assign(new Error('Corps trop volumineux.'),{status:413});
-  if(!String(req.headers['content-type']||'').toLowerCase().startsWith('application/json'))throw Object.assign(new Error('Content-Type application/json requis.'),{status:415});
+  const contentType=String(req.headers['content-type']||'').split(';',1)[0].trim().toLowerCase();
+  if(contentType!=='application/json')throw Object.assign(new Error('Content-Type application/json requis.'),{status:415});
   let size=0;const chunks=[];
   for await(const chunk of req){size+=chunk.length;if(size>16384)throw Object.assign(new Error('Corps trop volumineux.'),{status:413});chunks.push(chunk);}
   try{const value=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(!value || typeof value!=='object' || Array.isArray(value))throw new Error();return value;}catch{throw Object.assign(new Error('JSON invalide.'),{status:400});}
@@ -107,17 +117,14 @@ export function createServer({publicRoot=resolve(ROOT,'public')}={}){
       if(path==='/health'){if(req.method!=='GET'&&req.method!=='HEAD')return res.status(405).end();return req.method==='HEAD'?res.status(200).end():res.status(200).json({status:'ok'});}
       if(path.startsWith('/api/')){
         res.setHeader('Cache-Control','private, no-store');
-        if(!allow(req,path)){res.setHeader('Retry-After','60');return res.status(429).json({error:'Trop de requêtes. Réessayez dans une minute.'});}
+        const route=API.get(path);
+        if(!route)return res.status(404).end();
+        if(!allow(req,path,route.limit)){res.setHeader('Retry-After','60');return res.status(429).json({error:'Trop de requêtes. Réessayez dans une minute.'});}
         req.query=Object.fromEntries(url.searchParams);
         // Reject duplicates to avoid ambiguous playback authorization.
         if([...url.searchParams.keys()].some(k=>url.searchParams.getAll(k).length!==1))return res.status(400).end();
-        if(path==='/api/config')return await config(req,res);
-        if(path==='/api/video'){
-          if(req.method==='POST')req.body=await parseJSON(req);
-          return await video(req,res);
-        }
-        if(path==='/api/stream')return await stream(req,res);
-        return res.status(404).end();
+        if(path==='/api/video' && req.method==='POST')req.body=await parseJSON(req);
+        return await route.handler(req,res);
       }
       if(!['GET','HEAD'].includes(req.method)){res.setHeader('Allow','GET, HEAD');return res.status(405).end();}
       const intro=PUBLIC_INTRO.exec(path);

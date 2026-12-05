@@ -21,15 +21,26 @@ service cloud.firestore {
     && (d.price == null || (d.price is number && d.price >= 0 && d.price <= 100000000)) && d.image is string && d.image.size() <= 2048
     && d.status in ['published','hidden','disabled'] && d.createdAt is timestamp && d.updatedAt == request.time;
   }
-  function enrolled(cid) { return active() && get(/databases/$(database)/documents/enrollments/$(request.auth.uid + '_' + cid)).data.status == 'active' && get(/databases/$(database)/documents/courses/$(cid)).data.status == 'published'; }
+  function enrolled(cid) {
+   return active() && validCourseAccess(
+    get(/databases/$(database)/documents/enrollments/$(request.auth.uid + '_' + cid)).data,
+    cid
+   ) && get(/databases/$(database)/documents/courses/$(cid)).data.status == 'published';
+  }
+  function validCourseAccess(enrollment,cid) {
+   let expiry = enrollment.get('expiresAt', null);
+   return enrollment.userId == request.auth.uid && enrollment.courseId == cid
+    && enrollment.status == 'active' && (expiry == null || (expiry is timestamp && request.time < expiry));
+  }
   function lessonValid(d) {
    return d.keys().hasAll(['title','module','order','duration','videoAssetId','createdAt','updatedAt']) && d.keys().hasOnly(['title','module','order','duration','videoAssetId','createdAt','updatedAt'])
     && str(d.title,200) && str(d.module,200) && d.order is int && d.order >= 0 && d.order <= 10000 && str(d.duration,80)
     && str(d.videoAssetId,128) && d.videoAssetId.matches('^[a-zA-Z0-9_-]+$') && d.createdAt is timestamp && d.updatedAt == request.time;
   }
   function enrollmentValid(d,id) {
-   return d.keys().hasAll(['userId','courseId','status','createdAt','updatedAt']) && d.keys().hasOnly(['userId','courseId','status','createdAt','updatedAt'])
+   return d.keys().hasAll(['userId','courseId','status','createdAt','updatedAt']) && d.keys().hasOnly(['userId','courseId','status','createdAt','updatedAt','expiresAt'])
     && str(d.userId,128) && str(d.courseId,128) && id == d.userId + '_' + d.courseId && d.status in ['pending','active','revoked']
+    && (d.get('expiresAt', null) == null || d.expiresAt is timestamp)
     && exists(/databases/$(database)/documents/users/$(d.userId))
     && ((d.status == 'pending' && d.courseId in ['chantilly','creme-au-beurre','gateaux-en-pot','buches-et-biscuits'])
      || exists(/databases/$(database)/documents/courses/$(d.courseId)))
@@ -98,6 +109,7 @@ service cloud.firestore {
    allow create: if admin() && enrollmentValid(request.resource.data,id) && request.resource.data.createdAt == request.time;
    allow create: if active() && ownRequestId(id) && enrollmentValid(request.resource.data,id)
     && request.resource.data.userId == request.auth.uid && request.resource.data.status == 'pending'
+    && !('expiresAt' in request.resource.data)
     && request.resource.data.createdAt == request.time;
    allow update: if admin() && enrollmentValid(request.resource.data,id) && request.resource.data.createdAt == resource.data.createdAt && request.resource.data.userId == resource.data.userId && request.resource.data.courseId == resource.data.courseId;
   }
