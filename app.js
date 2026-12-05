@@ -6,10 +6,10 @@ const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 const genoises=['Génoise classique','Génoise au chocolat','Génoise à l’eau','Génoise au beurre'];
 export const courses=[{id:'chantilly',number:'01',category:'cakes',title:'Gâteau fait en chantilly avec décoration de pâte à sucre',short:'Des bases simples pour vos premiers gâteaux et des finitions qui font la différence.',image:'photo-1578985545062-69928b1d9587',alt:'Gâteau d’anniversaire décoré à la crème',groups:[['4 types de génoise',genoises],['3 types de chantilly',['Chantilly classique','Chantilly au chocolat','Chantilly stable, résistante à la chaleur']],['Décoration',['Décorer un gâteau en chantilly avec de la pâte à sucre']]],count:8},{id:'creme-au-beurre',number:'02',category:'cakes',title:'Le gâteau d’anniversaire à la crème au beurre',short:'Apprenez à réaliser vos génoises et à travailler trois crèmes au beurre pour des créations soignées.',image:'photo-1535141192574-5d4897c12636',alt:'Gâteau à étages décoré avec soin',groups:[['4 types de génoise',genoises],['3 types de crème au beurre',['Crème au beurre américaine','Crème au beurre à la meringue suisse','Crème au beurre au chocolat blanc, résistante à la chaleur, pour faciliter le transport']]],count:7},{id:'gateaux-en-pot',number:'03',category:'commerce',title:'Gâteaux en pot & biscuits',short:'Des recettes accessibles pour préparer une offre gourmande et démarrer votre activité avec un petit budget.',image:'photo-1499636136210-6f4ee915583e',alt:'Cookies aux pépites de chocolat',groups:[['Les gâteaux',['Génoise classique','Génoise au chocolat','Gâteau red velvet']],['Les crèmes',['Chantilly classique','Chantilly au chocolat','Chantilly en poudre','Crème au fromage pour le red velvet']],['Montage & biscuits',['Sirop et montage des cups','Biscuits au beurre','Cookies aux pépites de chocolat','Madeleines']]],count:11},{
   id:'buches-et-biscuits', number:'04', category:'commerce', title:'Bûches et biscuits',
-  short:'Réalisez une bûche à la vanille, une bûche au chocolat et deux recettes de biscuits.',
+  short:'Réalisez une bûche à la vanille, une bûche au chocolat et trois recettes de biscuits.',
   image:'photo-1499636136210-6f4ee915583e', alt:'Biscuits de présentation',
-  groups:[['Les bûches',['Bûche à la vanille','Bûche au chocolat']],['Les biscuits',['Biscuits aux 3 ingrédients','Biscuits fourrés']]],
-  count:4, hasFreePreview:false
+  groups:[['Les bûches',['Bûche à la vanille','Bûche au chocolat']],['Les biscuits',['Biscuits aux 3 ingrédients','Biscuits fourrés','Biscuits de Noël']]],
+  count:5, hasFreePreview:false
 }];
 // Durations measured from the video files or complete HLS playlists.
 const lessonCatalog = {
@@ -36,7 +36,8 @@ const lessonCatalog = {
     ['buche-a-la-vanille','Bûche à la vanille',1906],
     ['buche-au-chocolat','Bûche au chocolat',1563],
     ['biscuits-aux-3-ingredients','Biscuits aux 3 ingrédients',730],
-    ['biscuits-fourres','Biscuits fourrés',1342]
+    ['biscuits-fourres','Biscuits fourrés',1342],
+    ['biscuits-de-noel','Biscuits de Noël',4891]
   ]
 };
 function formatDuration(seconds) {
@@ -239,7 +240,7 @@ const courseGoals = {
   chantilly:['Préparer des génoises de différentes textures','Réaliser une chantilly classique, au chocolat ou ferme','Monter un gâteau d’anniversaire à la chantilly'],
   'creme-au-beurre':['Préparer les génoises pour un gâteau à étages','Travailler la crème au beurre américaine et celle à la meringue suisse','Choisir une crème au beurre plus ferme pour la finition'],
   'gateaux-en-pot':['Préparer un gâteau red velvet et des desserts en pot','Varier les pots au chocolat, aux trois laits ou au café','Préparer des biscuits au beurre et des cookies'],
-  'buches-et-biscuits':['Réaliser une bûche à la vanille et une bûche au chocolat','Préparer des biscuits aux trois ingrédients','Réaliser des biscuits fourrés']
+  'buches-et-biscuits':['Réaliser une bûche à la vanille et une bûche au chocolat','Préparer des biscuits aux trois ingrédients','Réaliser des biscuits fourrés et des biscuits de Noël']
 };
 const courseChoices=['Gâteau à la chantilly','Gâteau à la crème au beurre','Desserts en pot et biscuits','Bûches et biscuits'];
 function learningPath() {
