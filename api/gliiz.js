@@ -1,9 +1,18 @@
-import {checkout,knownCourse} from '../server/gliiz.mjs';
+import {checkout,knownCourse,enrollmentReference} from '../server/gliiz.mjs';
 export default async function handler(req,res){
   res.setHeader('Cache-Control','no-store');
   if(req.method!=='GET')return res.status(405).end();
   const course=req.query?.courseId;
   if(!knownCourse(course))return res.status(400).end();
-  try{return res.status(200).json(await checkout(course,process.env,fetch));}
+  if (!req.headers?.authorization) return res.status(401).end();
+  try {
+    const lookup = req.query.lookup === '1';
+    const reference = await enrollmentReference(req.headers,course,process.env,fetch,lookup);
+    if (lookup) return res.status(200).json({reference});
+    const product = await checkout(course,process.env,fetch);
+    const url = new URL(product.buy_url);
+    url.searchParams.set('ref', reference);
+    return res.status(200).json({...product,buy_url:url.href,reference});
+  }
   catch{return res.status(503).json({error:'Paiement indisponible'});}
 }

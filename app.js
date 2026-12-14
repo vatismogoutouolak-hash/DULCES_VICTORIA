@@ -475,10 +475,12 @@ async function enroll(id, resume = false) {
         feedback.textContent = 'Demande enregistrée. Vérification du lien de paiement…';
         try {
           const response = await fetch('/api/gliiz?courseId=' + encodeURIComponent(id), {
-            cache: 'no-store', signal: AbortSignal.timeout(10000)
+            cache: 'no-store', signal: AbortSignal.timeout(15000),
+            headers: { Authorization: 'Bearer ' + await user.getIdToken(), 'X-Enrollment-Id': user.uid + '_' + id }
           });
           if (!response.ok) throw new Error();
-          const { buy_url, price, currency } = await response.json();
+          const { buy_url, price, currency, reference } = await response.json();
+          if (!/^DV-[A-F0-9]{24}$/.test(reference)) throw new Error();
           const url = new URL(buy_url);
           if (url.protocol !== 'https:' || url.username || url.password ||
               currency !== 'XAF' || !Number.isSafeInteger(price) || price <= 0) throw new Error();
@@ -489,7 +491,7 @@ async function enroll(id, resume = false) {
           link.target = '_blank';
           link.rel = 'noopener noreferrer';
           link.textContent = 'Payer ' + price.toLocaleString('fr-FR') + ' FCFA sur Gliiz ↗';
-          feedback.textContent = 'Utilisez la même adresse e-mail sur Gliiz. Si vous avez déjà payé, ne payez pas une seconde fois. Votre accès sera activé après vérification par l’école.';
+          feedback.textContent = 'Référence à conserver et à communiquer à l’école avec votre reçu : ' + reference + '. Utilisez la même adresse e-mail sur Gliiz. Si vous avez déjà payé, ne payez pas une seconde fois. Votre accès sera activé après vérification par l’école.';
           feedback.after(link);
         } catch {
           if (!dialogIsCurrent()) return;
@@ -816,7 +818,25 @@ function adminStudentPanel(students) {
     }).join('') : '<p>Aucun profil étudiant enregistré.</p>'}
   </section>`;
 }
-async function adminPage(){if(!currentUser||!admin){main.innerHTML=adminGate();return}const user=currentUser;main.innerHTML='<div class="loading">Chargement de l’administration…</div>';try{const data=await backend.adminGetData();if(location.hash!=='#admin'||currentUser!==user||!admin)return;main.innerHTML=`<div class="container dashboard"><div class="dashboard-head"><h1>Le bureau <em>de l’école.</em></h1><a href="#espace" class="btn outline small">Espace étudiant</a></div><div class="panel" id="demandes"><h3>Demandes & accès</h3><p id="admin-pending" role="status"></p><button type="button" class="text-link" id="enable-admin-notifications">Activer les alertes du navigateur</button> <button class="text-link" type="button" data-refresh>Actualiser les demandes</button><p>Contrôlez le module demandé, puis cliquez sur Autoriser. L’accès est manuel et aucun règlement n’est demandé sur le site.</p>${data.enrollments?.length?data.enrollments.map(e=>`<div class="lesson-row"><div><strong>${escape(e.displayName||e.email||e.userId||e.uid)}</strong><div class="meta">${escape(e.email||'')} · ${escape(courses.find(c=>c.id===e.courseId)?.title||e.courseId)} · ${escape(({pending:'En attente',active:'Actif',revoked:'Retiré'})[e.status]||e.status)}</div></div><div class="actions">${e.status!=='active'?`<button class="btn small" data-decision="active" data-id="${escape(e.id)}">Autoriser</button>`:''}${e.status!=='revoked'?`<button class="btn outline small" data-decision="revoked" data-id="${escape(e.id)}">${e.status==='pending'?'Refuser':'Retirer l’accès'}</button>`:''}</div></div>`).join(''):'<p>Aucune demande pour le moment.</p>'}</div>${adminStudentPanel(data.students)}<div class="panel"><h3>Catalogue vidéo</h3><p>Associez les vidéos privées du catalogue initial aux quatre modules. Les leçons déjà enregistrées restent en place.</p><button type="button" class="btn small" id="initialize-catalog">Synchroniser les leçons vidéo</button><p role="status" id="catalog-feedback"></p></div><div class="panel"><h3>Publier ou modifier une leçon</h3><p class="meta">Faites d’abord importer et convertir le fichier vidéo sur le serveur privé de l’école. Saisissez ci-dessous l’identifiant de la vidéo généré à l’import, puis enregistrez la leçon. Pour modifier une leçon, reprenez son identifiant de leçon existant.</p><form id="lesson-form"><div class="form-grid"><label>Module<select name="course">${courses.map(c=>`<option value="${c.id}">${c.title}</option>`).join('')}</select></label><label>Identifiant de la leçon<input name="id" required pattern="[a-z0-9-]+" placeholder="ex. genoise-classique" maxlength="80"></label><label>Titre<input name="title" required maxlength="200"></label><label>Partie du programme<input name="module" required maxlength="200"></label><label>Durée<input name="duration" required maxlength="80" placeholder="ex. 12 min"></label><label>Ordre<input name="order" type="number" required min="1" max="999" value="1"></label></div><label>Identifiant de la vidéo<input name="videoAssetId" required pattern="[a-zA-Z0-9_\\-]+" maxlength="128"></label><button class="btn" type="submit">Enregistrer la leçon</button><p role="status" id="admin-feedback"></p></form></div></div>`;const seed = $('#initialize-catalog');
+document.addEventListener('click', async event => {
+  const button = event.target.closest('[data-reference]');
+  if (!button || !admin || !currentUser) return;
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/gliiz?lookup=1&courseId=' + encodeURIComponent(button.dataset.courseId), {
+      cache: 'no-store', signal: AbortSignal.timeout(6000),
+      headers: {Authorization: 'Bearer ' + await currentUser.getIdToken(), 'X-Enrollment-Id': button.dataset.reference}
+    });
+    if (!response.ok) throw new Error();
+    const {reference} = await response.json();
+    if (!/^DV-[A-F0-9]{24}$/.test(reference)) throw new Error();
+    button.replaceWith(document.createTextNode(reference));
+  } catch {
+    button.textContent = 'Réessayer la référence';
+    button.disabled = false;
+  }
+});
+async function adminPage(){if(!currentUser||!admin){main.innerHTML=adminGate();return}const user=currentUser;main.innerHTML='<div class="loading">Chargement de l’administration…</div>';try{const data=await backend.adminGetData();if(location.hash!=='#admin'||currentUser!==user||!admin)return;main.innerHTML=`<div class="container dashboard"><div class="dashboard-head"><h1>Le bureau <em>de l’école.</em></h1><a href="#espace" class="btn outline small">Espace étudiant</a></div><div class="panel" id="demandes"><h3>Demandes & accès</h3><p id="admin-pending" role="status"></p><button type="button" class="text-link" id="enable-admin-notifications">Activer les alertes du navigateur</button> <button class="text-link" type="button" data-refresh>Actualiser les demandes</button><p>Vérifiez le règlement dans Gliiz avant d’autoriser l’accès. La référence interne permet de retrouver la demande et ne prouve pas le paiement.</p>${data.enrollments?.length?data.enrollments.map(e=>`<div class="lesson-row"><div><strong>${escape(e.displayName||e.email||e.userId||e.uid)}</strong><div class="meta">${escape(e.email||'')} · ${escape(courses.find(c=>c.id===e.courseId)?.title||e.courseId)} · ${escape(({pending:'En attente',active:'Actif',revoked:'Retiré'})[e.status]||e.status)}</div></div><div class="actions"><button type="button" class="text-link" data-reference="${escape(e.id)}" data-course-id="${escape(e.courseId)}">Voir la référence</button>${e.status!=='active'?`<button class="btn small" data-decision="active" data-id="${escape(e.id)}">Autoriser</button>`:''}${e.status!=='revoked'?`<button class="btn outline small" data-decision="revoked" data-id="${escape(e.id)}">${e.status==='pending'?'Refuser':'Retirer l’accès'}</button>`:''}</div></div>`).join(''):'<p>Aucune demande pour le moment.</p>'}</div>${adminStudentPanel(data.students)}<div class="panel"><h3>Catalogue vidéo</h3><p>Associez les vidéos privées du catalogue initial aux quatre modules. Les leçons déjà enregistrées restent en place.</p><button type="button" class="btn small" id="initialize-catalog">Synchroniser les leçons vidéo</button><p role="status" id="catalog-feedback"></p></div><div class="panel"><h3>Publier ou modifier une leçon</h3><p class="meta">Faites d’abord importer et convertir le fichier vidéo sur le serveur privé de l’école. Saisissez ci-dessous l’identifiant de la vidéo généré à l’import, puis enregistrez la leçon. Pour modifier une leçon, reprenez son identifiant de leçon existant.</p><form id="lesson-form"><div class="form-grid"><label>Module<select name="course">${courses.map(c=>`<option value="${c.id}">${c.title}</option>`).join('')}</select></label><label>Identifiant de la leçon<input name="id" required pattern="[a-z0-9-]+" placeholder="ex. genoise-classique" maxlength="80"></label><label>Titre<input name="title" required maxlength="200"></label><label>Partie du programme<input name="module" required maxlength="200"></label><label>Durée<input name="duration" required maxlength="80" placeholder="ex. 12 min"></label><label>Ordre<input name="order" type="number" required min="1" max="999" value="1"></label></div><label>Identifiant de la vidéo<input name="videoAssetId" required pattern="[a-zA-Z0-9_\\-]+" maxlength="128"></label><button class="btn" type="submit">Enregistrer la leçon</button><p role="status" id="admin-feedback"></p></form></div></div>`;const seed = $('#initialize-catalog');
 seed.onclick = async () => {
   const feedback = $('#catalog-feedback');
   seed.disabled = true;

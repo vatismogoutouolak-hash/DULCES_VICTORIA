@@ -19,3 +19,44 @@ for(const change of [{price:1},{buy_url:'https://example.org'},{payable:false},{
 catalog.products=[product];
 catalog.payment_collection_active=false;
 await assert.rejects(checkout('chantilly',env,mock));
+
+import {enrollmentReference} from '../server/gliiz.mjs';
+const config={FIREBASE_PROJECT_ID:'demo',GLIIZ_REFERENCE_SECRET:'k'.repeat(32)};
+const headers={authorization:'Bearer a.b.c','x-enrollment-id':'student_chantilly'};
+let status='pending';
+const firestore=async (url,opts)=>{
+  assert.equal(opts.headers.Authorization,headers.authorization);
+  return Response.json({name:url.split('/v1/')[1],createTime:'2026-01-01T00:00:00Z',
+    fields:{userId:{stringValue:'student'},courseId:{stringValue:'chantilly'},status:{stringValue:status}}});
+};
+const ref=await enrollmentReference(headers,'chantilly',config,firestore);
+assert.match(ref,/^DV-[A-F0-9]{24}$/);
+await assert.rejects(enrollmentReference({},'chantilly',config,firestore));
+await assert.rejects(enrollmentReference(headers,'chantilly',config,async()=>new Response('',{status:403})));
+await assert.rejects(enrollmentReference(headers,'gateaux-en-pot',config,firestore));
+await assert.rejects(enrollmentReference(headers,'chantilly',{},firestore));
+status='active';
+await assert.rejects(enrollmentReference(headers,'chantilly',config,firestore));
+assert.equal(await enrollmentReference(headers,'chantilly',config,firestore,true),ref);
+
+import handler from '../api/gliiz.js';
+status='pending';
+catalog.payment_collection_active=true;
+const savedFetch=globalThis.fetch;
+const savedEnv=process.env;
+try {
+  process.env={...savedEnv,...config,...env};
+  globalThis.fetch=(url,opts)=>url.startsWith('https://firestore.googleapis.com/')?firestore(url,opts):mock(url);
+  const req={method:'GET',headers,query:{courseId:'chantilly',ref:'untrusted'}};
+  const res={setHeader(){},status(code){this.code=code;return this},json(value){return value}};
+  const result=await handler(req,res);
+  assert.equal(res.code,200);
+  assert.equal(result.buy_url,product.buy_url+'?ref='+ref);
+  assert.equal(result.reference,ref);
+  catalog.products=[{...product,buy_url:product.buy_url+'?ref=untrusted'}];
+  await handler(req,res);
+  assert.equal(res.code,503);
+} finally {
+  process.env=savedEnv;
+  globalThis.fetch=savedFetch;
+}
