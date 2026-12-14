@@ -4,6 +4,7 @@ import {readFile,realpath,stat} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {resolve,dirname,relative,sep,isAbsolute} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import gliiz from '../api/gliiz.js';
 import config from '../api/config.js';
 import video from '../api/video.js';
 import stream from '../api/stream.js';
@@ -21,6 +22,7 @@ const LEGACY = new Map([
 ]);
 const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',txt:'text/plain; charset=utf-8',webp:'image/webp'};
 const API=new Map([
+  ['/api/gliiz',{handler:gliiz,limit:30}],
   ['/api/config',{handler:config,limit:180}],
   ['/api/video',{handler:video,limit:60}],
   ['/api/stream',{handler:stream,limit:720}]
