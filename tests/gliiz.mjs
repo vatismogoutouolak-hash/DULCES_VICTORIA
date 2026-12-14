@@ -23,9 +23,12 @@ await assert.rejects(checkout('chantilly',env,mock));
 import {enrollmentReference} from '../server/gliiz.mjs';
 const config={FIREBASE_PROJECT_ID:'demo',GLIIZ_REFERENCE_SECRET:'k'.repeat(32)};
 const headers={authorization:'Bearer a.b.c','x-enrollment-id':'student_chantilly'};
-let status='pending';
+let status='pending', profileStatus='active';
 const firestore=async (url,opts)=>{
   assert.equal(opts.headers.Authorization,headers.authorization);
+  if (url.includes('/users/')) return Response.json({name:url.split('/v1/')[1],
+    createTime:'2025-01-01T00:00:00Z',fields:{status:{stringValue:profileStatus}}});
+  if (status==='missing') return new Response('',{status:404});
   return Response.json({name:url.split('/v1/')[1],createTime:'2026-01-01T00:00:00Z',
     fields:{userId:{stringValue:'student'},courseId:{stringValue:'chantilly'},status:{stringValue:status}}});
 };
@@ -76,3 +79,23 @@ await assert.rejects(checkout('chantilly',{...local,GLIIZ_PROJECT_ID:'other'}));
 const studentRef=await enrollmentReference(headers,'chantilly',local,firestore);
 assert.equal(studentRef,await enrollmentReference(headers,'chantilly',local,firestore,true));
 await assert.rejects(enrollmentReference(headers,'chantilly',local,async()=>new Response('',{status:403})));
+
+import {enrollmentReferences} from '../server/gliiz.mjs';
+import {createHmac} from 'node:crypto';
+status='missing';
+assert.equal(await enrollmentReference(headers,'chantilly',config,firestore),ref);
+await assert.rejects(enrollmentReference(headers,'chantilly',config,firestore,true));
+const other={...headers,'x-enrollment-id':'student_gateaux-en-pot'};
+assert.notEqual(await enrollmentReference(other,'gateaux-en-pot',config,firestore),ref);
+profileStatus='suspended';
+await assert.rejects(enrollmentReference(headers,'chantilly',config,firestore));
+profileStatus='active';
+status='revoked';
+await assert.rejects(enrollmentReference(headers,'chantilly',config,firestore));
+status='pending';
+const old='DV-'+createHmac('sha256',config.GLIIZ_REFERENCE_SECRET)
+  .update('projects/demo/databases/(default)/documents/enrollments/student_chantilly|2026-01-01T00:00:00Z')
+  .digest('hex').slice(0,24).toUpperCase();
+assert.deepEqual(await enrollmentReferences(headers,'chantilly',config,firestore,true),
+  {reference:ref,legacyReference:old});
+assert.equal(await enrollmentReference(headers,'chantilly',config,firestore,true,true),old);

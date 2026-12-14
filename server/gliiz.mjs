@@ -43,7 +43,7 @@ export async function checkout(course, env, request) {
 
 // Firestore validates the caller's Firebase ID token and applies enrollment
 // read rules (active owner or admin). Never use service credentials here.
-export async function enrollmentReference(headers, course, env, request, lookup = false) {
+export async function enrollmentReferences(headers, course, env, request, lookup = false) {
   const id = headers['x-enrollment-id'];
   const auth = headers.authorization;
   const project = env.FIREBASE_PROJECT_ID;
@@ -52,18 +52,38 @@ export async function enrollmentReference(headers, course, env, request, lookup 
       typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,160}$/.test(id) ||
       typeof auth !== 'string' || auth.length > 8192 ||
       !/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(auth)) throw Error('Demande invalide');
-  const path = 'projects/'+project+'/databases/(default)/documents/enrollments/'+id;
-  const response = await request('https://firestore.googleapis.com/v1/'+path, {
-    headers:{Authorization:auth}, redirect:'error', signal:AbortSignal.timeout(4000)
-  });
-  if (!response.ok) throw Error('Accès refusé');
-  const doc = await response.json();
-  const fields = doc.fields;
-  if (doc.name !== path || !doc.createTime || !fields?.userId?.stringValue ||
-      id !== fields.userId.stringValue+'_'+course || fields.courseId?.stringValue !== course ||
-      (!lookup && fields.status?.stringValue !== 'pending')) throw Error('Inscription invalide');
-  // Reference for matching only. Firestore's creation time is immutable.
-  const digest=key ? createHmac('sha256',key) : createHash('sha256');
-  return 'DV-'+digest.update(path+'|'+doc.createTime)
-    .digest('hex').slice(0,24).toUpperCase();
+  const suffix = '_' + course;
+  if (!id.endsWith(suffix) || id.length <= suffix.length) throw Error('Identifiant invalide');
+  const uid = id.slice(0,-suffix.length);
+  const root = 'projects/'+project+'/databases/(default)/documents/';
+  const signal = AbortSignal.timeout(5000);
+  async function read(path, optional = false) {
+    const response = await request('https://firestore.googleapis.com/v1/'+path, {
+      headers:{Authorization:auth}, redirect:'error', signal
+    });
+    if (optional && response.status === 404) return null;
+    if (!response.ok) throw Error('Accès refusé');
+    const doc = await response.json();
+    if (doc.name !== path || !doc.createTime || !doc.fields) throw Error('Document invalide');
+    return doc;
+  }
+  const path = root + 'enrollments/' + id;
+  const doc = await read(path, !lookup);
+  if (doc && (doc.fields.userId?.stringValue !== uid ||
+              doc.fields.courseId?.stringValue !== course ||
+              (!lookup && doc.fields.status?.stringValue !== 'pending'))) throw Error('Inscription invalide');
+  const profile = await read(root + 'users/' + uid);
+  if (!lookup && profile.fields.status?.stringValue !== 'active') throw Error('Compte inactif');
+  function digest(value) {
+    const hash = key ? createHmac('sha256',key) : createHash('sha256');
+    return 'DV-'+hash.update(value).digest('hex').slice(0,24).toUpperCase();
+  }
+  // Match the student and course before and after the school receives a declaration.
+  const reference = digest(profile.name+'|'+profile.createTime+'|'+course);
+  return lookup ? {reference, legacyReference:digest(path+'|'+doc.createTime)} : {reference};
+}
+
+export async function enrollmentReference(headers, course, env, request, lookup=false, legacy=false) {
+  const refs = await enrollmentReferences(headers, course, env, request, lookup);
+  return lookup && legacy ? refs.legacyReference : refs.reference;
 }

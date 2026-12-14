@@ -246,7 +246,7 @@ const courseChoices=['Gâteau à la chantilly','Gâteau à la crème au beurre',
 function learningPath() {
   return `<div class="learning-path" data-cms-exclude>
     <h3>Comment suivre une formation ?</h3>
-    <ol><li>Consultez le programme du module</li><li>Demandez l’accès au module</li><li>Suivez les leçons après validation</li></ol>
+    <ol><li>Consultez le programme du module</li><li>Réglez le module sur Gliiz</li><li>Suivez les leçons après validation</li></ol>
     <a class="text-link" href="#faq">Questions sur les formations →</a>
   </div>`;
 }
@@ -285,7 +285,7 @@ function home(){
       <div>
         <p class="eyebrow">Formations Dulces Victoria</p>
         <h2 id="countdown-title">Fin de l’offre de lancement</h2>
-        <p>Découvrez les quatre modules et envoyez votre demande d’accès. Chaque demande est validée par l’école.</p>
+        <p>Découvrez les quatre modules et réglez celui de votre choix sur Gliiz.</p>
         <a class="btn" href="#formations">Voir les programmes</a>
       </div>
       <div data-cms-exclude>
@@ -309,7 +309,7 @@ function cta(){return `<section class="cta"><div class="container"><div><h2>Votr
 const title=(label,heading,intro='')=>`<div class="container page-title"><p class="eyebrow">${label}</p><h1>${heading}</h1>${intro?`<p>${intro}</p>`:''}</div>`;
 function coursePage(c) {
   const lessons = lessonCatalog[c.id];
-  const request = `<button class="btn" data-enroll="${c.id}">Demander mon accès</button>`;
+  const request = `<button class="btn" data-enroll="${c.id}">Payer 19 990 FCFA</button>`;
   const catalogLink = '<a class="text-link" href="#formations">← Toutes les formations</a>';
   return `${c.hasFreePreview === false ? '' : `<section class="container course-preview" aria-labelledby="preview-title" data-cms-exclude>
     ${catalogLink}
@@ -339,11 +339,11 @@ function coursePage(c) {
       <ol class="course-video-list">${lessons.map(([, name, seconds])=>`<li><span>${escape(name)}</span><span>${formatDuration(seconds)}</span></li>`).join('')}</ol>
     </div>
     <aside class="panel course-enroll">
-      <h2>Rejoindre la formation</h2>${price}<p>Créez votre compte, envoyez votre demande et revenez dans votre espace étudiant après validation par l’école.</p>
-      ${request}<p class="meta course-terms">Après votre demande, vous pourrez régler sur Gliiz si le lien est disponible. L’école valide ensuite votre accès.</p>
+      <h2>Rejoindre la formation</h2>${price}<p>Connectez-vous et utilisez la même adresse e-mail sur Gliiz.</p>
+      ${request}<p class="meta course-terms">Après le règlement sur Gliiz, revenez dans votre espace étudiant sur cet appareil et cliquez sur « J’ai payé ». L’école vérifie le règlement avant d’activer votre accès.</p>
       <div class="course-questions" data-cms-exclude>
         <details><summary>Faut-il déjà savoir pâtisser ?</summary><p>Ce module est conçu pour les débutants.</p></details>
-        <details><summary>Quand pourrai-je regarder les leçons ?</summary><p>${c.hasFreePreview === false ? '' : 'L’introduction est accessible dès maintenant. '}Les leçons s’ouvrent dans votre espace étudiant après validation de votre demande.</p></details>
+        <details><summary>Quand pourrai-je regarder les leçons ?</summary><p>${c.hasFreePreview === false ? '' : 'L’introduction est accessible dès maintenant. '}Les leçons s’ouvrent dans votre espace étudiant après vérification du paiement.</p></details>
       </div>
     </aside>
   </section>
@@ -356,7 +356,7 @@ function coursePage(c) {
     <div class="cards">${courses.filter(other=>other.id!==c.id).map(card).join('')}</div>
   </section>`;
 }
-const faqItems=[['Dois-je déjà savoir faire de la pâtisserie ?','Ces quatre modules sont conçus pour les débutants. Ils abordent les préparations de base et des techniques accessibles.'],['Quel module choisir ?','Choisissez le module 1 pour les gâteaux à la chantilly, le module 2 pour les crèmes au beurre et le module 3 pour les gâteaux en pot et les biscuits, ou le module 4 pour les bûches et les biscuits fourrés. Le programme détaillé de chaque module est consultable librement.'],['Comment obtenir l’accès à une formation ?','Créez un compte puis envoyez une demande pour le module souhaité. L’école valide ensuite votre accès. Seuls les contenus publiés et autorisés apparaissent dans votre espace.'],['Quels sont les tarifs et les moyens de paiement ?','L’offre affiche 19 990 FCFA au lieu de 50 000 FCFA pour chaque formation. Le lien de paiement Gliiz apparaît après votre demande, sous réserve de disponibilité. L’école vérifie le règlement avant d’ouvrir votre accès.'],['Les cours sont-ils déjà disponibles en vidéo ?','Le programme des quatre modules est disponible. Les vidéos seront accessibles dans l’espace étudiant à mesure de leur publication et après validation de votre inscription.'],['Puis-je apprendre depuis mon téléphone ?','L’interface s’adapte au téléphone, à la tablette et à l’ordinateur. Une connexion Internet est nécessaire pour accéder à votre compte et consulter les vidéos.'],['Une formation garantit-elle des ventes ?','Le module 3 rassemble des recettes adaptées à un projet de petite activité. Les revenus dépendent de vos coûts, de vos prix, de la demande et de votre organisation. Aucun revenu n’est garanti.']];
+const faqItems=[['Dois-je déjà savoir faire de la pâtisserie ?','Ces quatre modules sont conçus pour les débutants. Ils abordent les préparations de base et des techniques accessibles.'],['Quel module choisir ?','Choisissez le module 1 pour les gâteaux à la chantilly, le module 2 pour les crèmes au beurre et le module 3 pour les gâteaux en pot et les biscuits, ou le module 4 pour les bûches et les biscuits fourrés. Le programme détaillé de chaque module est consultable librement.'],['Comment obtenir l’accès à une formation ?','Connectez-vous et choisissez « Payer 19 990 FCFA ». Après paiement, revenez dans votre espace étudiant et cliquez sur « J’ai payé ». L’école vérifie ensuite le règlement sur Gliiz. Seuls les contenus publiés et autorisés apparaissent dans votre espace.'],['Quels sont les tarifs et les moyens de paiement ?','L’offre affiche 19 990 FCFA au lieu de 50 000 FCFA pour chaque formation. Le bouton de paiement ouvre Gliiz après connexion. Si le paiement a été interrompu, reprenez-le dans votre espace étudiant. L’école vérifie le règlement avant d’ouvrir votre accès.'],['Les cours sont-ils déjà disponibles en vidéo ?','Le programme des quatre modules est disponible. Les vidéos seront accessibles dans l’espace étudiant à mesure de leur publication et après validation de votre inscription.'],['Puis-je apprendre depuis mon téléphone ?','L’interface s’adapte au téléphone, à la tablette et à l’ordinateur. Une connexion Internet est nécessaire pour accéder à votre compte et consulter les vidéos.'],['Une formation garantit-elle des ventes ?','Le module 3 rassemble des recettes adaptées à un projet de petite activité. Les revenus dépendent de vos coûts, de vos prix, de la demande et de votre organisation. Aucun revenu n’est garanti.']];
 function faq(){return title('ON VOUS RÉPOND','Un peu de clarté.<br><em>Beaucoup d’envie.</em>')+`<section class="container section" style="padding-top:0;max-width:850px"><div class="faq-list">${faqItems.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>`}
 const googleIcon = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="#4285f4" d="M21.8 12.2c0-.7-.1-1.4-.2-2.1H12v4h5.5a4.7 4.7 0 0 1-2 3v2.6h3.3c2-1.8 3-4.4 3-7.5Z"/><path fill="#34a853" d="M12 22c2.7 0 5-1 6.8-2.3l-3.3-2.6c-.9.6-2.1 1-3.5 1-2.6 0-4.9-1.8-5.7-4.2H3v2.7a10 10 0 0 0 9 5.4Z"/><path fill="#fbbc05" d="M6.3 13.9a6 6 0 0 1 0-3.8V7.4H3a10 10 0 0 0 0 9.2l3.3-2.7Z"/><path fill="#ea4335" d="M12 6c1.5 0 2.9.5 3.9 1.5l2.9-2.8A9.6 9.6 0 0 0 12 2a10 10 0 0 0-9 5.4l3.3 2.7A6 6 0 0 1 12 6Z"/></svg>';
 const passwordEye = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/><path class="eye-slash" d="m4 4 16 16"/></svg>';
@@ -434,7 +434,37 @@ function completeProfile(user) {
     catch (err) { form.querySelector('[role=status]').textContent = errorMessage(err); button.disabled = false; }
   };
 }
-function errorMessage(err){console.error(err?.code||err?.message);const code=err?.code||'';if(code==='course-not-published')return 'Synchronisez les leçons et vérifiez que le module est publié avant de l’autoriser.';if(code==='student-inactive')return 'Le profil étudiant doit être complet et actif.';if(code==='enrollment-missing')return 'Cette demande est introuvable. Actualisez la liste.';if(code==='invalid-profile')return 'Vérifiez votre nom, votre téléphone et votre pays.';if(code==='auth/operation-not-allowed')return 'La connexion Google est momentanément indisponible. Vous pouvez utiliser votre adresse e-mail.';if(/popup-closed|cancelled-popup/.test(code))return 'La fenêtre Google a été fermée.';if(/popup-blocked/.test(code))return 'Autorisez les fenêtres contextuelles pour choisir votre compte Google.';if(/account-exists-with-different-credential/.test(code))return 'Cette adresse est déjà associée à un compte. Connectez-vous avec votre méthode habituelle.';if(/invalid-credential|wrong-password|user-not-found/.test(code))return 'Adresse e-mail ou mot de passe incorrect.';if(/email-already-in-use/.test(code))return 'Cette adresse est déjà utilisée. Connectez-vous ou réinitialisez votre mot de passe.';if(/too-many-requests/.test(code))return 'Trop de tentatives. Réessayez dans quelques instants.';if(/permission-denied|unauthorized/.test(code))return 'Votre compte ne dispose pas de l’autorisation nécessaire.';if(/network/.test(code))return 'Connexion impossible. Vérifiez votre accès à Internet.';return 'Cette opération n’a pas abouti. Réessayez dans quelques instants.'}
+function errorMessage(err){console.error(err?.code||err?.message);const code=err?.code||'';if(code==='course-not-published')return 'Synchronisez les leçons et vérifiez que le module est publié avant de l’autoriser.';if(code==='student-inactive')return 'Le profil étudiant doit être complet et actif.';if(code==='enrollment-missing')return 'Cette commande est introuvable. Actualisez la liste.';if(code==='invalid-profile')return 'Vérifiez votre nom, votre téléphone et votre pays.';if(code==='auth/operation-not-allowed')return 'La connexion Google est momentanément indisponible. Vous pouvez utiliser votre adresse e-mail.';if(/popup-closed|cancelled-popup/.test(code))return 'La fenêtre Google a été fermée.';if(/popup-blocked/.test(code))return 'Autorisez les fenêtres contextuelles pour choisir votre compte Google.';if(/account-exists-with-different-credential/.test(code))return 'Cette adresse est déjà associée à un compte. Connectez-vous avec votre méthode habituelle.';if(/invalid-credential|wrong-password|user-not-found/.test(code))return 'Adresse e-mail ou mot de passe incorrect.';if(/email-already-in-use/.test(code))return 'Cette adresse est déjà utilisée. Connectez-vous ou réinitialisez votre mot de passe.';if(/too-many-requests/.test(code))return 'Trop de tentatives. Réessayez dans quelques instants.';if(/permission-denied|unauthorized/.test(code))return 'Votre compte ne dispose pas de l’autorisation nécessaire.';if(/network/.test(code))return 'Connexion impossible. Vérifiez votre accès à Internet.';return 'Cette opération n’a pas abouti. Réessayez dans quelques instants.'}
+function checkoutKey(user,id) { return 'dv:gliiz:' + user.uid + ':' + id; }
+function checkoutState(user,id) {
+  try { return localStorage.getItem(checkoutKey(user,id)); } catch { return null; }
+}
+window.addEventListener('pageshow', event => {
+  if (event.persisted && studentRoute() && currentUser) {
+    if (modal.open && $('#checkout-feedback')) modal.close();
+    render();
+  }
+});
+document.addEventListener('click',async event => {
+  const button = event.target.closest('[data-paid]');
+  const user = currentUser;
+  if (!button || !user || !studentRoute()) return;
+  const id = button.dataset.paid;
+  if (!courses.some(course => course.id === id) || !/^DV-[A-F0-9]{24}$/.test(checkoutState(user,id))) return;
+  button.disabled = true;
+  try {
+    const row = await backend.requestEnrollment(id);
+    if (currentUser !== user) return;
+    if (row.status === 'pending') {
+      try { localStorage.setItem(checkoutKey(user,id),'reported'); } catch {}
+      toast('Paiement signalé. L’école vérifiera le reçu Gliiz avant d’activer votre accès.');
+    } else toast('Consultez le statut de votre accès.');
+    if (studentRoute()) void student();
+  } catch {
+    button.disabled = false;
+    toast('Signalement indisponible. Ne payez pas à nouveau. Contactez l’école avec votre reçu.');
+  }
+});
 async function enroll(id, resume = false) {
   const course = courses.find(item => item.id === id);
   if (!course) return;
@@ -456,64 +486,51 @@ async function enroll(id, resume = false) {
     return;
   }
   if (profile.status !== 'active') {
-    toast('Votre profil doit être actif pour demander un accès.');
+    toast('Votre profil doit être actif pour payer une formation.');
     return;
   }
 
-  openModal(`<h2 id="modal-title">Votre demande d’inscription.</h2><p>${escape(course.title)}</p><div class="notice">Votre demande est gratuite. Vous pourrez ensuite consulter le lien de paiement Gliiz. L’école valide votre accès après vérification du règlement.</div><button id="confirm-enroll" class="btn" type="button">Envoyer ma demande →</button><p role="status" id="enroll-feedback"></p>`);
-  const confirmButton = $('#confirm-enroll');
-  const feedback = $('#enroll-feedback');
-  const dialogIsCurrent = () => modal.open && confirmButton.isConnected && currentUser === user && location.hash === route;
-  confirmButton.onclick = async () => {
-    confirmButton.disabled = true;
-    try {
-      const request = await backend.requestEnrollment(id);
-      if (!dialogIsCurrent()) return;
-      if (request.status === 'pending') {
-        confirmButton.hidden = true;
-        confirmButton.style.display = 'none';
-        feedback.textContent = 'Demande enregistrée. Vérification du lien de paiement…';
-        try {
-          const response = await fetch('/api/gliiz?courseId=' + encodeURIComponent(id), {
-            cache: 'no-store', signal: AbortSignal.timeout(15000),
-            headers: { Authorization: 'Bearer ' + await user.getIdToken(), 'X-Enrollment-Id': user.uid + '_' + id }
-          });
-          if (!response.ok) throw new Error();
-          const { buy_url, price, currency, reference } = await response.json();
-          if (!/^DV-[A-F0-9]{24}$/.test(reference)) throw new Error();
-          const url = new URL(buy_url);
-          if (url.origin !== "https://www.gliiz.com" || url.searchParams.get("ref") !== reference || url.protocol !== 'https:' || url.username || url.password ||
-              currency !== 'XAF' || !Number.isSafeInteger(price) || price <= 0) throw new Error();
-          if (!dialogIsCurrent()) return;
-          const link = document.createElement('a');
-          link.className = 'btn';
-          link.href = url.href;
-          link.target = '_blank';
-          link.rel = 'noopener noreferrer';
-          link.textContent = 'Payer ' + price.toLocaleString('fr-FR') + ' FCFA sur Gliiz ↗';
-          feedback.textContent = 'Référence à conserver et à communiquer à l’école avec votre reçu : ' + reference + '. Utilisez la même adresse e-mail sur Gliiz. Si vous avez déjà payé, ne payez pas une seconde fois. Votre accès sera activé après vérification par l’école.';
-          feedback.after(link);
-        } catch {
-          if (!dialogIsCurrent()) return;
-          feedback.textContent = 'Demande enregistrée. Le paiement en ligne est indisponible. Réessayez depuis votre espace étudiant ou contactez l’école.';
-        }
-        return;
-      }
-      modal.close();
-      toast(({
-        active:'Ce module est déjà autorisé.',
-        revoked:'Cet accès a été retiré. Contactez l’école.',
-        pending:'Votre demande est en attente dans votre espace étudiant.'
-      })[request.status] || 'Consultez le statut dans votre espace.');
-      if (location.hash === '#espace') render();
-      else location.hash = 'espace';
-    } catch (error) {
-      if (dialogIsCurrent()) feedback.textContent = errorMessage(error);
-    } finally {
-      confirmButton.disabled = false;
+  if (modal.open) return;
+  openModal(`<h2 id="modal-title">Paiement sur Gliiz</h2><p>${escape(course.title)}</p><p role="status" id="checkout-feedback">Préparation du paiement de 19 990 FCFA…</p>`);
+  const feedback = $('#checkout-feedback');
+  const valid = () => modal.open && feedback.isConnected && currentUser === user && location.hash === route;
+  try {
+    const {enrollments} = await backend.getStudentData();
+    if (!valid()) return;
+    const previous = enrollments.find(row => row.courseId === id);
+    const state = checkoutState(user,id);
+    if (previous && previous.status !== 'pending') {
+      feedback.textContent = hasAccess(previous) ? 'Ce module est déjà accessible dans votre espace étudiant.' : 'Contactez l’école pour vérifier votre accès à ce module.';
+      return;
     }
-  };
-  if (resume) confirmButton.click();
+    if (state === 'reported' || ((previous || state) && !resume)) {
+      feedback.textContent = 'Consultez votre espace étudiant pour signaler le paiement ou vérifier votre accès. Ne payez pas deux fois.';
+      const space = document.createElement('a');
+      space.href = '#espace';
+      space.className = 'btn';
+      space.textContent = 'Mon espace étudiant';
+      space.onclick = () => modal.close();
+      feedback.after(space);
+      return;
+    }
+    const endpoint = '/api/gliiz?courseId=' + encodeURIComponent(id);
+    const headers = {Authorization: 'Bearer ' + await user.getIdToken(), 'X-Enrollment-Id': user.uid + '_' + id};
+    if (!valid()) return;
+    const response = await fetch(endpoint, {cache:'no-store', headers, signal:AbortSignal.timeout(15000)});
+    if (!response.ok) throw new Error();
+    const {buy_url, price, currency, reference} = await response.json();
+    const url = new URL(buy_url);
+    if (!/^DV-[A-F0-9]{24}$/.test(reference) || url.origin !== 'https://www.gliiz.com' ||
+        !/^\/buy\/[a-f0-9-]{36}$/i.test(url.pathname) || url.search !== '?ref=' + reference ||
+        url.username || url.password || url.hash || currency !== 'XAF' || price !== 19990) throw new Error();
+    if (!valid()) return;
+    localStorage.setItem(checkoutKey(user,id),reference);
+    history.replaceState(history.state,'','#espace');
+    feedback.textContent = 'Ouverture de Gliiz… Référence ' + reference;
+    location.assign(url.href);
+  } catch {
+    if (valid()) feedback.textContent = 'Paiement indisponible. Si vous avez déjà payé, ne recommencez pas. Contactez l’école avec votre reçu.';
+  }
 }
 let stopStudentEnrollments;
 let studentEnrollmentUser;
@@ -556,11 +573,16 @@ const playable = lesson => Boolean(lesson.videoAssetId || lesson.videoPath);
 function studentCard(course, enrollment, completed) {
   const allowed = hasAccess(enrollment);
   const count = lessonCatalog[course.id].length;
-  const status = allowed ? 'Accès autorisé' : ({pending:'Demande en attente',revoked:'Accès retiré',active:'Accès expiré'})[enrollment?.status];
+  const state = checkoutState(currentUser,course.id);
+  const started = /^DV-[A-F0-9]{24}$/.test(state);
+  const status = allowed ? 'Accès autorisé' : ({pending:'Vérification en attente',revoked:'Accès retiré',active:'Accès expiré'})[enrollment?.status];
   const action = allowed
     ? `<a class="btn small" href="#espace/${course.id}">Ouvrir le module →</a>`
-    : !enrollment ? `<button class="btn small" data-enroll="${course.id}">Demander mon inscription →</button>`
-    : enrollment.status === 'pending' ? `<p class="meta">Si vous avez déjà payé, attendez la validation de l’école.</p><button class="btn small" data-enroll="${course.id}" data-resume>Voir le paiement →</button>`
+    : !enrollment && !state ? `<button class="btn small" data-enroll="${course.id}">Payer 19 990 FCFA</button>`
+    : state === 'reported' && enrollment?.status === 'pending' ? '<p class="meta">Paiement signalé. Attendez la vérification de l’école. Ne payez pas à nouveau.</p>'
+    : !enrollment || enrollment.status === 'pending' ? `<p class="meta">${started ? 'Référence ' + state + '. Si Gliiz confirme votre paiement, signalez-le pour vérification.' : 'Un dossier existe déjà. Si vous avez réglé ce module, contactez l’école avec votre reçu.'}</p>
+      ${started ? `<button class="btn small" data-paid="${course.id}">J’ai payé</button>` : ''}
+      <p class="meta">Reprenez uniquement si vous n’avez pas été débité.</p><button class="btn outline small" data-enroll="${course.id}" data-resume>Reprendre le paiement · 19 990 FCFA</button>`
     : '<a class="text-link" href="#contact">Contacter l’école →</a>';
   return `<article class="student-card"><img src="${studentPhoto(course)}" alt="${course.hasFreePreview === false ? course.alt : 'Création Dulces Victoria'}" loading="lazy" width="480" height="320">
     <div class="student-card-body"><div class="student-card-meta"><span class="eyebrow">Module ${course.number}</span>${status ? `<span class="student-status">${status}</span>` : ''}</div>
@@ -751,7 +773,7 @@ let pendingIds = [];
 let stopPending;
 function paintPending() {
   const label = $('#admin-pending');
-  if (label) label.textContent = pendingIds.length ? `${pendingIds.length} demande(s) en attente` : 'Aucune nouvelle demande en attente.';
+  if (label) label.textContent = pendingIds.length ? `${pendingIds.length} commande(s) à vérifier` : 'Aucune commande à vérifier.';
 }
 async function connectPending(user) {
   stopPending?.();
@@ -766,10 +788,10 @@ async function connectPending(user) {
       pendingIds = ids;
       paintPending();
       if (ids.some(id => !previous?.has(id))) {
-        toast('Demandes d’accès en attente. Ouvrez le tableau de bord.');
+        toast('Commandes à vérifier. Ouvrez le tableau de bord.');
         if (previous && globalThis.Notification?.permission==='granted') {
           try {
-            const notice = new Notification('Dulces Victoria', {body:'Nouvelle demande d’accès.',tag:'dv-enrollment'});
+            const notice = new Notification('Dulces Victoria', {body:'Nouvelle commande à vérifier.',tag:'dv-enrollment'});
             notice.onclick = () => { window.focus(); location.hash='admin'; notice.close(); };
           } catch { /* The dashboard badge is available on every device. */ }
         }
@@ -777,12 +799,12 @@ async function connectPending(user) {
       }
       previous = new Set(ids);
     }, error => {
-      console.warn('Demandes indisponibles', error.code);
-      if (currentUser === user) toast('Actualisation des demandes indisponible. Utilisez le bouton Actualiser.');
+      console.warn('Commandes indisponibles', error.code);
+      if (currentUser === user) toast('Actualisation des commandes indisponible. Utilisez le bouton Actualiser.');
     });
     if (currentUser === user && admin) stopPending = unsubscribe;
     else unsubscribe();
-  } catch (error) { console.warn('Demandes indisponibles', error.code); }
+  } catch (error) { console.warn('Commandes indisponibles', error.code); }
 }
 function adminGate() {
   if (authLoading) return '<div class="loading" role="status">Vérification de votre session…</div>';
@@ -828,15 +850,23 @@ document.addEventListener('click', async event => {
       headers: {Authorization: 'Bearer ' + await currentUser.getIdToken(), 'X-Enrollment-Id': button.dataset.reference}
     });
     if (!response.ok) throw new Error();
-    const {reference} = await response.json();
+    const {reference,legacyReference} = await response.json();
     if (!/^DV-[A-F0-9]{24}$/.test(reference)) throw new Error();
-    button.replaceWith(document.createTextNode(reference));
+    const detail = document.createElement('span');
+    detail.textContent = reference;
+    if (/^DV-[A-F0-9]{24}$/.test(legacyReference)) {
+      const old = document.createElement('details');
+      old.innerHTML = '<summary>Ancienne référence possible</summary>';
+      old.append(document.createTextNode(legacyReference));
+      detail.append(old);
+    }
+    button.replaceWith(detail);
   } catch {
     button.textContent = 'Réessayer la référence';
     button.disabled = false;
   }
 });
-async function adminPage(){if(!currentUser||!admin){main.innerHTML=adminGate();return}const user=currentUser;main.innerHTML='<div class="loading">Chargement de l’administration…</div>';try{const data=await backend.adminGetData();if(location.hash!=='#admin'||currentUser!==user||!admin)return;main.innerHTML=`<div class="container dashboard"><div class="dashboard-head"><h1>Le bureau <em>de l’école.</em></h1><a href="#espace" class="btn outline small">Espace étudiant</a></div><div class="panel" id="demandes"><h3>Demandes & accès</h3><p id="admin-pending" role="status"></p><button type="button" class="text-link" id="enable-admin-notifications">Activer les alertes du navigateur</button> <button class="text-link" type="button" data-refresh>Actualiser les demandes</button><p>Vérifiez le règlement dans Gliiz avant d’autoriser l’accès. La référence interne permet de retrouver la demande et ne prouve pas le paiement.</p>${data.enrollments?.length?data.enrollments.map(e=>`<div class="lesson-row"><div><strong>${escape(e.displayName||e.email||e.userId||e.uid)}</strong><div class="meta">${escape(e.email||'')} · ${escape(courses.find(c=>c.id===e.courseId)?.title||e.courseId)} · ${escape(({pending:'En attente',active:'Actif',revoked:'Retiré'})[e.status]||e.status)}</div></div><div class="actions"><button type="button" class="text-link" data-reference="${escape(e.id)}" data-course-id="${escape(e.courseId)}">Voir la référence</button>${e.status!=='active'?`<button class="btn small" data-decision="active" data-id="${escape(e.id)}">Autoriser</button>`:''}${e.status!=='revoked'?`<button class="btn outline small" data-decision="revoked" data-id="${escape(e.id)}">${e.status==='pending'?'Refuser':'Retirer l’accès'}</button>`:''}</div></div>`).join(''):'<p>Aucune demande pour le moment.</p>'}</div>${adminStudentPanel(data.students)}<div class="panel"><h3>Catalogue vidéo</h3><p>Associez les vidéos privées du catalogue initial aux quatre modules. Les leçons déjà enregistrées restent en place.</p><button type="button" class="btn small" id="initialize-catalog">Synchroniser les leçons vidéo</button><p role="status" id="catalog-feedback"></p></div><div class="panel"><h3>Publier ou modifier une leçon</h3><p class="meta">Faites d’abord importer et convertir le fichier vidéo sur le serveur privé de l’école. Saisissez ci-dessous l’identifiant de la vidéo généré à l’import, puis enregistrez la leçon. Pour modifier une leçon, reprenez son identifiant de leçon existant.</p><form id="lesson-form"><div class="form-grid"><label>Module<select name="course">${courses.map(c=>`<option value="${c.id}">${c.title}</option>`).join('')}</select></label><label>Identifiant de la leçon<input name="id" required pattern="[a-z0-9-]+" placeholder="ex. genoise-classique" maxlength="80"></label><label>Titre<input name="title" required maxlength="200"></label><label>Partie du programme<input name="module" required maxlength="200"></label><label>Durée<input name="duration" required maxlength="80" placeholder="ex. 12 min"></label><label>Ordre<input name="order" type="number" required min="1" max="999" value="1"></label></div><label>Identifiant de la vidéo<input name="videoAssetId" required pattern="[a-zA-Z0-9_\\-]+" maxlength="128"></label><button class="btn" type="submit">Enregistrer la leçon</button><p role="status" id="admin-feedback"></p></form></div></div>`;const seed = $('#initialize-catalog');
+async function adminPage(){if(!currentUser||!admin){main.innerHTML=adminGate();return}const user=currentUser;main.innerHTML='<div class="loading">Chargement de l’administration…</div>';try{const data=await backend.adminGetData();if(location.hash!=='#admin'||currentUser!==user||!admin)return;main.innerHTML=`<div class="container dashboard"><div class="dashboard-head"><h1>Le bureau <em>de l’école.</em></h1><a href="#espace" class="btn outline small">Espace étudiant</a></div><div class="panel" id="demandes"><h3>Commandes & accès</h3><p id="admin-pending" role="status"></p><button type="button" class="text-link" id="enable-admin-notifications">Activer les alertes du navigateur</button> <button class="text-link" type="button" data-refresh>Actualiser les commandes</button><p>Vérifiez le règlement dans Gliiz avant d’autoriser l’accès. Une ancienne inscription ou un signalement ne prouve pas le paiement. Vérifiez la référence, le module et les 19 990 FCFA encaissés.</p>${data.enrollments?.length?data.enrollments.map(e=>`<div class="lesson-row"><div><strong>${escape(e.displayName||e.email||e.userId||e.uid)}</strong><div class="meta">${escape(e.email||'')} · ${escape(courses.find(c=>c.id===e.courseId)?.title||e.courseId)} · ${escape(({pending:'En attente',active:'Actif',revoked:'Retiré'})[e.status]||e.status)}</div></div><div class="actions"><button type="button" class="text-link" data-reference="${escape(e.id)}" data-course-id="${escape(e.courseId)}">Voir la référence</button>${e.status!=='active'?`<button class="btn small" data-decision="active" data-id="${escape(e.id)}">Autoriser</button>`:''}${e.status!=='revoked'?`<button class="btn outline small" data-decision="revoked" data-id="${escape(e.id)}">${e.status==='pending'?'Refuser':'Retirer l’accès'}</button>`:''}</div></div>`).join(''):'<p>Aucune commande pour le moment.</p>'}</div>${adminStudentPanel(data.students)}<div class="panel"><h3>Catalogue vidéo</h3><p>Associez les vidéos privées du catalogue initial aux quatre modules. Les leçons déjà enregistrées restent en place.</p><button type="button" class="btn small" id="initialize-catalog">Synchroniser les leçons vidéo</button><p role="status" id="catalog-feedback"></p></div><div class="panel"><h3>Publier ou modifier une leçon</h3><p class="meta">Faites d’abord importer et convertir le fichier vidéo sur le serveur privé de l’école. Saisissez ci-dessous l’identifiant de la vidéo généré à l’import, puis enregistrez la leçon. Pour modifier une leçon, reprenez son identifiant de leçon existant.</p><form id="lesson-form"><div class="form-grid"><label>Module<select name="course">${courses.map(c=>`<option value="${c.id}">${c.title}</option>`).join('')}</select></label><label>Identifiant de la leçon<input name="id" required pattern="[a-z0-9-]+" placeholder="ex. genoise-classique" maxlength="80"></label><label>Titre<input name="title" required maxlength="200"></label><label>Partie du programme<input name="module" required maxlength="200"></label><label>Durée<input name="duration" required maxlength="80" placeholder="ex. 12 min"></label><label>Ordre<input name="order" type="number" required min="1" max="999" value="1"></label></div><label>Identifiant de la vidéo<input name="videoAssetId" required pattern="[a-zA-Z0-9_\\-]+" maxlength="128"></label><button class="btn" type="submit">Enregistrer la leçon</button><p role="status" id="admin-feedback"></p></form></div></div>`;const seed = $('#initialize-catalog');
 seed.onclick = async () => {
   const feedback = $('#catalog-feedback');
   seed.disabled = true;
@@ -884,7 +914,7 @@ $('#enable-admin-notifications').onclick = async e => {
   } catch { toast('Les alertes restent visibles dans le tableau de bord.'); }
 };
 $('#lesson-form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('button');b.disabled=true;try{await backend.adminSaveLesson(f.get('course'),{id:f.get('id'),title:f.get('title'),order:Number(f.get('order')),module:f.get('module'),duration:f.get('duration'),videoAssetId:f.get('videoAssetId')});$('#admin-feedback').textContent='Leçon enregistrée.'}catch(err){$('#admin-feedback').textContent=errorMessage(err)}finally{b.disabled=false}}}catch(err){if(location.hash!=='#admin'||currentUser!==user||!admin)return;main.innerHTML=title('ADMINISTRATION','Chargement impossible.')+`<p class="container error">${errorMessage(err)}</p>`}}
-const legal={mentions:['MENTIONS LÉGALES','Informations sur l’éditeur.',`<h2>DULCES VICTORIA</h2><p>Entreprise de pâtisserie représentée par Mme RONINE WAKEU.</p><h2>Informations en cours de validation</h2><p>Dulces Victoria est située en Guinée équatoriale. Les coordonnées figurent sur la <a href="#contact">page Contact</a>. La raison sociale complète, le siège et l’immatriculation restent à confirmer.</p><h2>Hébergement et services</h2><p>Le site principal est hébergé par Hostinger. Il a été conçu par Leaders Marketing Agency. Les comptes, demandes d’accès et contenus pédagogiques utilisent Google Firebase lorsque ces services sont activés.</p><h2>Illustrations</h2><p>La photo de couverture est une illustration générée. Des photos d’illustration proviennent également d’Unsplash.</p>`],confidentialite:['CONFIDENTIALITÉ','Vos données, avec attention.',`<h2>Données nécessaires</h2><p>Lorsque la plateforme est activée, la création de compte utilise votre nom, votre téléphone, votre pays et votre adresse e-mail. Le mot de passe est géré par Firebase Authentication. Les demandes d’inscription, droits d’accès et leçons terminées sont enregistrés pour fournir le service de formation.</p><h2>Accès aux informations</h2><p>Vous accédez aux informations de votre propre compte. L’équipe autorisée de l’école peut examiner les demandes et gérer les accès. Les données sont traitées au moyen de Google Firebase et de l’hébergement Hostinger.</p><h2>Stockage sur votre appareil</h2><p>Firebase peut conserver une session d’authentification sur votre navigateur pour permettre la connexion. Aucun outil publicitaire ni mesure d’audience facultative n’est ajouté à cette version du site. Les images d’illustration sont chargées depuis Unsplash.</p><h2>Vos demandes</h2><p>Pour demander l’accès, la rectification ou la suppression de vos données, consulte la <a href="#contact">page Contact</a>. La durée de conservation et les modalités juridiques complètes restent à valider par DULCES VICTORIA.</p>`],conditions:['CONDITIONS D’ACCÈS','Apprendre dans un cadre clair.',`<h2>Programmes et disponibilité</h2><p>Le site présente quatre programmes pour débutants. Les durées, dates d’ouverture, supports et modalités de paiement restent à confirmer par l’école. Un programme affiché ne signifie pas que toutes ses vidéos sont déjà publiées.</p><h2>Compte et accès</h2><p>Chaque apprenant dispose d’un compte personnel. La demande d’inscription est transmise à l’école. L’accès aux contenus nécessite une autorisation de l’équipe et peut être suspendu. Ne partagez pas vos identifiants.</p><h2>Paiement sur Gliiz</h2><p>Le règlement se fait sur la page externe de Gliiz, lorsque celle-ci est disponible. Une demande d’inscription ne constitue pas une commande payante. Les modalités de vente, de remboursement et d’accès dans le temps doivent être communiquées et acceptées avant toute vente.</p><h2>Contenus pédagogiques</h2><p>Les vidéos et ressources sont destinées à l’apprentissage personnel de l’utilisateur autorisé. Leur reproduction ou leur diffusion nécessite l’accord du titulaire des droits.</p><h2>Projet professionnel</h2><p>Les formations transmettent des techniques de pâtisserie. Aucun résultat commercial ni revenu n’est garanti. Les conditions complètes seront finalisées par l’éditeur avant l’ouverture commerciale.</p>`]};
+const legal={mentions:['MENTIONS LÉGALES','Informations sur l’éditeur.',`<h2>DULCES VICTORIA</h2><p>Entreprise de pâtisserie représentée par Mme RONINE WAKEU.</p><h2>Informations en cours de validation</h2><p>Dulces Victoria est située en Guinée équatoriale. Les coordonnées figurent sur la <a href="#contact">page Contact</a>. La raison sociale complète, le siège et l’immatriculation restent à confirmer.</p><h2>Hébergement et services</h2><p>Le site principal est hébergé par Hostinger. Il a été conçu par Leaders Marketing Agency. Les comptes, commandes et contenus pédagogiques utilisent Google Firebase lorsque ces services sont activés.</p><h2>Illustrations</h2><p>La photo de couverture est une illustration générée. Des photos d’illustration proviennent également d’Unsplash.</p>`],confidentialite:['CONFIDENTIALITÉ','Vos données, avec attention.',`<h2>Données nécessaires</h2><p>Lorsque la plateforme est activée, la création de compte utilise votre nom, votre téléphone, votre pays et votre adresse e-mail. Le mot de passe est géré par Firebase Authentication. Les commandes, droits d’accès et leçons terminées sont enregistrés pour fournir le service de formation.</p><h2>Accès aux informations</h2><p>Vous accédez aux informations de votre propre compte. L’équipe autorisée de l’école peut examiner les commandes et gérer les accès. Les données sont traitées au moyen de Google Firebase et de l’hébergement Hostinger.</p><h2>Stockage sur votre appareil</h2><p>Firebase peut conserver une session d’authentification sur votre navigateur pour permettre la connexion. Aucun outil publicitaire ni mesure d’audience facultative n’est ajouté à cette version du site. Les images d’illustration sont chargées depuis Unsplash.</p><h2>Vos demandes</h2><p>Pour demander l’accès, la rectification ou la suppression de vos données, consulte la <a href="#contact">page Contact</a>. La durée de conservation et les modalités juridiques complètes restent à valider par DULCES VICTORIA.</p>`],conditions:['CONDITIONS D’ACCÈS','Apprendre dans un cadre clair.',`<h2>Programmes et disponibilité</h2><p>Le site présente quatre programmes pour débutants. Les durées, dates d’ouverture, et supports restent à confirmer par l’école. Un programme affiché ne signifie pas que toutes ses vidéos sont déjà publiées.</p><h2>Compte et accès</h2><p>Chaque apprenant dispose d’un compte personnel. Une référence de commande est transmise à Gliiz et conservée sur cet appareil pour suivre le paiement. L’accès aux contenus nécessite une autorisation de l’équipe et peut être suspendu. Ne partagez pas vos identifiants.</p><h2>Paiement sur Gliiz</h2><p>Le règlement se fait sur la page externe de Gliiz, lorsque celle-ci est disponible. L’accès est activé par l’école après vérification du paiement de 19 990 FCFA par module. Les modalités de vente, de remboursement et d’accès dans le temps doivent être communiquées et acceptées avant toute vente.</p><h2>Contenus pédagogiques</h2><p>Les vidéos et ressources sont destinées à l’apprentissage personnel de l’utilisateur autorisé. Leur reproduction ou leur diffusion nécessite l’accord du titulaire des droits.</p><h2>Projet professionnel</h2><p>Les formations transmettent des techniques de pâtisserie. Aucun résultat commercial ni revenu n’est garanti. Les conditions complètes seront finalisées par l’éditeur avant l’ouverture commerciale.</p>`]};
 function contact(){
   return title('CONTACT','Contactez Dulces Victoria.','Guinée équatoriale')+`
     <section class="container section contact-layout">
@@ -927,7 +957,7 @@ const cmsChrome = {
 const cmsDescription = document.querySelector('meta[name="description"]')?.content || '';
 const cmsAdminTitle = '<h1>Le bureau <em>de l’école.</em></h1><a href="#espace" class="btn outline small">Espace étudiant</a>';
 const cmsStudentLanding = () => title('ESPACE ÉTUDIANT','Votre savoir-faire<br><em>a son espace.</em>') +
-  '<div class="container section"><div class="panel"><p>Connectez-vous pour retrouver vos demandes d’inscription, vos formations autorisées et votre progression.</p><div class="actions"><button class="btn">Me connecter</button><button class="btn outline">Créer un compte</button></div></div></div>';
+  '<div class="container section"><div class="panel"><p>Connectez-vous pour retrouver vos commandes, vos formations autorisées et votre progression.</p><div class="actions"><button class="btn">Me connecter</button><button class="btn outline">Créer un compte</button></div></div></div>';
 const cmsTemplates = {
   accueil:home, creations:()=>pastryGallery('h1'), formations:()=>catalog(),
   'a-propos':()=>title('L’ÉCOLE DULCES VICTORIA','La passion se transmet.<br><em>Le savoir-faire se construit.</em>','Une école portée par Mme RONINE WAKEU, pour accompagner vos premiers pas dans l’univers de la pâtisserie.')+method()+cta(),
