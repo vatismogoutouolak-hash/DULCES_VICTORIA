@@ -60,3 +60,19 @@ try {
   process.env=savedEnv;
   globalThis.fetch=savedFetch;
 }
+
+const local={FIREBASE_PROJECT_ID:'dulces-victoria-7cf8f'};
+const links=new Set();
+for (const slug of ['chantilly','creme-au-beurre','gateaux-en-pot','buches-et-biscuits']){
+  const offer=await checkout(slug,local);
+  assert.equal(offer.price,19990);
+  assert.match(offer.buy_url,/^https:\/\/www\.gliiz\.com\/buy\/[a-f0-9-]{36}$/);
+  links.add(offer.buy_url);
+}
+assert.equal(links.size,4);
+await assert.rejects(checkout('unknown',local));
+await assert.rejects(checkout('chantilly',{...local,GLIIZ_DISABLED:'true'}));
+await assert.rejects(checkout('chantilly',{...local,GLIIZ_PROJECT_ID:'other'}));
+const studentRef=await enrollmentReference(headers,'chantilly',local,firestore);
+assert.equal(studentRef,await enrollmentReference(headers,'chantilly',local,firestore,true));
+await assert.rejects(enrollmentReference(headers,'chantilly',local,async()=>new Response('',{status:403})));

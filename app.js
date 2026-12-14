@@ -482,7 +482,7 @@ async function enroll(id, resume = false) {
           const { buy_url, price, currency, reference } = await response.json();
           if (!/^DV-[A-F0-9]{24}$/.test(reference)) throw new Error();
           const url = new URL(buy_url);
-          if (url.protocol !== 'https:' || url.username || url.password ||
+          if (url.origin !== "https://www.gliiz.com" || url.searchParams.get("ref") !== reference || url.protocol !== 'https:' || url.username || url.password ||
               currency !== 'XAF' || !Number.isSafeInteger(price) || price <= 0) throw new Error();
           if (!dialogIsCurrent()) return;
           const link = document.createElement('a');
