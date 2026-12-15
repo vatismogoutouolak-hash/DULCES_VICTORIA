@@ -12,7 +12,7 @@ function seed(path,values) {
 seed('users/student',{status:'active',role:'student'});
 seed('courses/chantilly',{status:'published'});
 seed('enrollments/student_chantilly',{status:'pending',userId:uid,courseId:course});
-let logins=0, commits=0, tx=0, rollbacks=0, conflict=true;
+let logins=0, commits=0, checks=0, conflict=true;
 async function mock(url, options) {
   const body=JSON.parse(options.body);
   assert.equal(options.redirect,'error');
@@ -24,14 +24,13 @@ async function mock(url, options) {
   }
   assert.equal(options.headers.Authorization,'Bearer mock-token');
   const method=url.split(':').at(-1);
-  if (method==='beginTransaction') return Response.json({transaction:String(++tx)});
-  assert.equal(body.transaction,String(tx));
-  if (method==='rollback') {rollbacks++;return Response.json({});}
+  assert.equal(body.transaction,undefined);
   if (method==='batchGet') return Response.json(body.documents.reverse().map(name=>docs.has(name)?{found:docs.get(name)}:{missing:name}));
   assert.equal(method,'commit');
   if (conflict) { conflict=false; return Response.json({}, {status:409}); }
   commits++;
   for (const w of body.writes) {
+    if(w.verify){checks++;assert.deepEqual(w.currentDocument,{updateTime:now});continue;}
     const {name,fields}=w.update;
     const prior=docs.get(name);
     assert.deepEqual(w.currentDocument,prior?{updateTime:prior.updateTime}:{exists:false});
@@ -57,6 +56,6 @@ assert.ok([...docs.keys()].some(name=>name.startsWith(root+'gliizEvents/')));
 assert.equal((await store.grantPaid(payment)).status,'duplicate');
 assert.equal(logins,1);
 assert.equal(commits,3);
-assert.equal(rollbacks,2);
+assert.ok(checks>=4);
 assert.throws(()=>createScoped({...env,GLIIZ_BOT_PASSWORD:''}));
 console.log('PASS: scoped Firestore REST with simulated auth, conflict retry, timestamps, order, event, grant and duplicate.');

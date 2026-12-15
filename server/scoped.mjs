@@ -68,14 +68,11 @@ export function createScoped(env=process.env, request=fetch) {
   async function transact(fn) {
     const token = session?.until > Date.now() ? session.token : await (pending ||= login().finally(()=>{pending=undefined;}));
     const call = (method,data) => post('https://firestore.googleapis.com/v1/'+root+':'+method,data,token);
-    const {transaction} = await call('beginTransaction',{options:{readWrite:{}}});
-    if (!transaction) fail('invalid-transaction');
     const read = new Map(), writes = [];
-    // Every batch uses the same read-write transaction, including profile and
-    // course reads. Firestore protects these reads without writing to them.
+    // Optimistic commit: check every read version, including unchanged documents.
     async function getAll(...documents) {
       if (writes.length) fail('read-after-write');
-      const result = await call('batchGet',{documents,transaction});
+      const result = await call('batchGet',{documents});
       const snapshots = new Map();
       if (!Array.isArray(result)) fail('invalid-batch');
       for (const row of result) {
@@ -86,22 +83,22 @@ export function createScoped(env=process.env, request=fetch) {
       }
       return documents.map(name=>snapshots.get(name) || fail('incomplete-batch'));
     }
-    try {
+    {
       const result = await fn({
         getAll, get:async name=>(await getAll(name))[0],
         create:(name,data)=>writes.push(write('create',name,data,read)),
         update:(name,data)=>writes.push(write('update',name,data,read)),
         set:(name,data)=>writes.push(write('set',name,data,read))
       });
-      if (!writes.length) await call('rollback',{transaction});
-      else {
-        const ack = await call('commit',{transaction,writes});
+      if (writes.length) {
+        for (const [verify,version] of read) {
+          if(!writes.some(w=>w.update?.name===verify))
+            writes.push({verify,currentDocument:version?{updateTime:version}:{exists:false}});
+        }
+        const ack = await call('commit',{writes});
         if (!ack?.commitTime || ack.writeResults?.length !== writes.length) fail('invalid-commit');
       }
       return result;
-    } catch (error) {
-      await call('rollback',{transaction}).catch(()=>{});
-      throw error;
     }
   }
   const db = {
