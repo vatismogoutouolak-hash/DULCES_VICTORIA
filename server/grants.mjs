@@ -1,5 +1,6 @@
 // Server-only. The caller MUST authenticate and validate the Gliiz payment,
 // merchant, amount, currency and product before calling grantPaid.
+import {notifySale} from './payment-alert.mjs';
 import {createHash} from 'node:crypto';
 import {coursePrice} from './gliiz.mjs';
 
@@ -121,5 +122,13 @@ function getStore() {
   return store ||= connect().catch(error => { store = undefined; throw error; });
 }
 export async function registerOrder(order) { return (await getStore()).registerOrder(order); }
-export async function grantPaid(payment) { return (await getStore()).grantPaid(payment); }
+export async function grantPaid(payment) { 
+  const result=await (await getStore()).grantPaid(payment);
+  // Only after Firestore commits, never during a transaction retry.
+  try {
+    const state=await notifySale(result,payment.course,coursePrice(payment.course,process.env));
+    if(state!=='skipped')console.info('WhatsApp payment notification',state);
+  }catch{console.warn('WhatsApp payment notification failed')}
+  return result;
+ }
 export async function checkStore() { return (await getStore()).checkStore(); }

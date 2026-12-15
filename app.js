@@ -952,13 +952,34 @@ document.addEventListener('click', async event => {
   }
 });
 let stopReceipts;
+function receiptAlerts(){
+  let previous;
+  return rows=>{
+    const next=new Set(rows.map(r=>r.reference));
+    const fresh=previous?rows.filter(r=>!previous.has(r.reference)):[];
+    previous=next;
+    for(const row of fresh){
+      const price=Number(row.amount);
+      const body='Paiement confirmé'+(price>0?' · '+price.toLocaleString('fr-FR')+' FCFA':'');
+      toast(body);
+      if(globalThis.Notification?.permission==='granted'){
+        try{
+          const notice=new Notification('Dulces Victoria',{body,tag:'dv-'+row.reference});
+          notice.onclick=()=>{window.focus();notice.close()};
+        }catch{ /* In-page toast remains available. */ }
+      }
+    }
+  };
+}
 async function showReceipts(user,data){
   stopReceipts?.();
   const box=$('#dv-receipts');
   const valid=()=>box?.isConnected&&user===currentUser&&admin&&location.hash==='#admin';
   const fail=()=>{if(valid())box.textContent='Lecture des reçus indisponible. Actualisez le tableau de bord.'};
   try {
+    const alertNew=receiptAlerts();
     const unsub=await backend.watchReceipts(rows=>{
+      if(valid())alertNew(rows);
       if(!valid())return;
       box.innerHTML=rows.length?rows.map(row=>{
         const student=data.students.find(x=>x.uid===row.uid);
