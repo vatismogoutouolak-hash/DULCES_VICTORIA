@@ -11,10 +11,21 @@ function sign(raw,t=ts){
 const calls=[];
 const grant=async p=>calls.push(p);
 for(const [course,url] of Object.entries(hosted)){
-  const d={id:'payment-'+course,product_id:url.split('/').pop(),client_reference:'DV-'+randomBytes(12).toString('hex').toUpperCase(),amount:19990,quantity:1,currency:'XAF',status:'completed'};
+  const d={id:'payment-'+course,product_id:url.split('/').pop(),client_reference:'DV-F'+randomBytes(12).toString('hex').toUpperCase().slice(1),amount:19990,quantity:1,currency:'XAF',status:'completed'};
   const event={event:'merchant.payment.completed',id:'event-'+course,project_id:env.GLIIZ_MERCHANT_PROJECT,data:d};
   const raw=Buffer.from(JSON.stringify(event));
   const test=(body,headers=sign(body))=>delivery(body,headers,env,grant,now);
+  const trial={...env,DV_CHANTILLY_TEST:'true'};
+  const checkTrial=async (change,settings=trial)=>{
+    const body=JSON.stringify({...event,data:{...d,...change}});
+    return delivery(body,sign(body),settings,async()=>{},now);
+  };
+  const testRef='DV-100FA0'+'F'.repeat(18);
+  assert.equal(await checkTrial({amount:100,client_reference:testRef}),course==='chantilly'?204:422);
+  assert.equal(await checkTrial({amount:100,client_reference:testRef},env),422);
+  assert.equal(await checkTrial({amount:100}),422);
+  assert.equal(await checkTrial({client_reference:testRef},env),422);
+  assert.equal(await checkTrial({}),course==='chantilly'?422:204);
   assert.equal(await test(raw),204);
   assert.deepEqual(calls.at(-1),{paymentId:d.id,reference:d.client_reference,eventId:event.id,course});
   assert.equal(await test(raw,{}),401);

@@ -10,5 +10,6 @@ export default function handler(req, res) {
     appId: process.env.FIREBASE_APP_ID || ''
   };
   const configured = Object.values(config).every(Boolean);
-  res.status(200).json({ configured, config: configured ? config : null });
+  const test = process.env.DV_CHANTILLY_TEST === 'true' && process.env.GLIIZ_AUTO === 'true';
+  res.status(200).json({ ...(test ? {chantillyTest:true} : {}), configured, config: configured ? config : null });
 }

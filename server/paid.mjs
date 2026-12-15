@@ -1,6 +1,6 @@
 import {createHmac,timingSafeEqual} from 'node:crypto';
 import {grantPaid} from './grants.mjs';
-import {hosted} from './gliiz.mjs';
+import {hosted,coursePrice,testPrefix} from './gliiz.mjs';
 
 export function enabled(env) {
   return env.GLIIZ_AUTO === 'true' && env.FIREBASE_PROJECT_ID==='dulces-victoria-7cf8f' &&
@@ -24,8 +24,8 @@ export async function delivery(raw,headers,env,grant=grantPaid,now=Date.now()){
   const course=Object.keys(hosted).find(k=>hosted[k].endsWith('/'+d?.product_id));
   if(!course || typeof d.product_id!=='string'||d.product_id!==hosted[course].split('/').pop()||
     !/^[\w-]{1,128}$/.test(e.id||'')||typeof e.id!=='string'||typeof d.id!=='string'||!/^[-\w]{1,128}$/.test(d.id)||
-    d.status!=='completed'||d.quantity!==1||d.amount!==19990||d.currency!=='XAF'||
-    typeof d.client_reference!=='string'||!/^DV-[A-F0-9]{24}$/.test(d.client_reference)) return 422;
+    d.status!=='completed'||d.quantity!==1||d.amount!==coursePrice(course,env)||d.currency!=='XAF'||
+    typeof d.client_reference!=='string'||d.client_reference.startsWith(testPrefix)!==(d.amount===100)||!/^DV-[A-F0-9]{24}$/.test(d.client_reference)) return 422;
   try {
     await grant({paymentId:d.id,course,reference:d.client_reference,eventId:e.id});
     return 204;

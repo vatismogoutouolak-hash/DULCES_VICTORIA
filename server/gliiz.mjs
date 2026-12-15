@@ -13,10 +13,15 @@ const hostedMode = env => env.FIREBASE_PROJECT_ID === 'dulces-victoria-7cf8f' &&
 const courses = new Set(['chantilly','creme-au-beurre','gateaux-en-pot','buches-et-biscuits']);
 export const knownCourse = course => courses.has(course);
 
+export function coursePrice(course,env) {
+  return course==='chantilly' && env.GLIIZ_AUTO==='true' && env.DV_CHANTILLY_TEST==='true' ? 100 : 19990;
+}
+export const testPrefix='DV-100FA0';
+
 export async function checkout(course, env, request) {
   if (!knownCourse(course)) throw Error('Module inconnu');
   if (env.GLIIZ_DISABLED === 'true') throw Error('Paiement suspendu');
-  if (hostedMode(env)) return {buy_url:hosted[course],price:19990,currency:'XAF'};
+  if (hostedMode(env)) return {buy_url:hosted[course],price:coursePrice(course,env),currency:'XAF'};
   const id = env['GLIIZ_PRODUCT_'+course.replaceAll('-','_').toUpperCase()];
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id) ||
       !env.GLIIZ_API_KEY?.startsWith('gliiz_') || !env.GLIIZ_PROJECT_ID)
@@ -34,9 +39,9 @@ export async function checkout(course, env, request) {
   const data=await read('products');
   const product=data.products.find(p=>(p.product_id ?? p.id)===id);
   if(data.payment_collection_active!==true || data.hosted_checkout_available!==true ||
-     product?.payable===false || product?.currency!=='XAF' || Number(product.price)!==19990 ||
+     product?.payable===false || product?.currency!=='XAF' || Number(product.price)!==coursePrice(course,env) ||
      product.buy_url!=='https://www.gliiz.com/buy/'+id) throw Error('Paiement indisponible');
-  return {buy_url:product.buy_url,price:19990,currency:'XAF'};
+  return {buy_url:product.buy_url,price:coursePrice(course,env),currency:'XAF'};
 }
 
 
@@ -79,7 +84,10 @@ export async function enrollmentReferences(headers, course, env, request, lookup
     return 'DV-'+hash.update(value).digest('hex').slice(0,24).toUpperCase();
   }
   // Match the student and course before and after the school receives a declaration.
-  const reference = digest(profile.name+'|'+profile.createTime+'|'+course);
+  const base = profile.name+'|'+profile.createTime+'|'+course;
+  let reference = digest(base);
+  if (coursePrice(course,env)===100) reference=testPrefix+digest(base+'|XAF:100').slice(-18);
+  else if (reference.startsWith(testPrefix)) reference='DV-F'+reference.slice(4);
   return lookup ? {reference, legacyReference:digest(path+'|'+doc.createTime)} : {reference};
 }
 

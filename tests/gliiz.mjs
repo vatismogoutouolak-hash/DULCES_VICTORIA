@@ -99,3 +99,13 @@ const old='DV-'+createHmac('sha256',config.GLIIZ_REFERENCE_SECRET)
 assert.deepEqual(await enrollmentReferences(headers,'chantilly',config,firestore,true),
   {reference:ref,legacyReference:old});
 assert.equal(await enrollmentReference(headers,'chantilly',config,firestore,true,true),old);
+
+const trial={...local,DV_CHANTILLY_TEST:'true',GLIIZ_AUTO:'true'};
+assert.equal((await checkout('chantilly',trial)).price,100);
+assert.equal((await checkout('chantilly',{...trial,GLIIZ_AUTO:'false'})).price,19990);
+assert.equal((await checkout('chantilly',{...trial,DV_CHANTILLY_TEST:'false'})).price,19990);
+assert.equal((await checkout('gateaux-en-pot',trial)).price,19990);
+const trialRef=await enrollmentReference(headers,'chantilly',trial,firestore);
+assert.match(trialRef,/^DV-100FA0[A-F0-9]{18}$/);
+assert.notEqual(studentRef,trialRef);
+assert.equal(trialRef,await enrollmentReference(headers,'chantilly',trial,firestore,true));
