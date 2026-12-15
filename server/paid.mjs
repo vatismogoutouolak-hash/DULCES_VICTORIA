@@ -38,5 +38,8 @@ export default async function webhook(req,res){
   if(req.method!=='POST')return res.status(405).end();
   const parts=[];let n=0;
   for await(const part of req){n+=part.length;if(n>32768)return res.status(413).end();parts.push(part);}
-  return res.status(await delivery(Buffer.concat(parts),req.headers,process.env)).end();
+  const status=await delivery(Buffer.concat(parts),req.headers,process.env);
+  // Operational health only. No body, identifiers, signatures or buyer data.
+  if (req.headers['x-gliiz-signature']) console.info('Gliiz notification HTTP',status);
+  return res.status(status).end();
 }
