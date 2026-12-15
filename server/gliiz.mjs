@@ -2,7 +2,7 @@ import {createHmac,createHash} from 'node:crypto';
 
 // Public hosted checkout URLs from the verified Dulces Victoria catalogue.
 // These never grant course access. The school verifies the receipt separately.
-const hosted = Object.freeze({
+export const hosted = Object.freeze({
   "chantilly": "https://www.gliiz.com/buy/d6eb444f-e92a-4efc-9a06-d5661342dc38",
   "creme-au-beurre": "https://www.gliiz.com/buy/2fe9ff08-7b44-40c1-b5ac-4f1ac4d18ad3",
   "gateaux-en-pot": "https://www.gliiz.com/buy/0037bc3e-521d-49a8-91da-4aa41153bab8",

@@ -1,4 +1,6 @@
 import {checkout,knownCourse,enrollmentReferences} from '../server/gliiz.mjs';
+import {enabled} from '../server/paid.mjs';
+import {registerOrder} from '../server/grants.mjs';
 export default async function handler(req,res){
   res.setHeader('Cache-Control','no-store');
   if(req.method!=='GET')return res.status(405).end();
@@ -11,9 +13,15 @@ export default async function handler(req,res){
     if (lookup) return res.status(200).json(refs);
     const {reference} = refs;
     const product = await checkout(course,process.env,fetch);
+    const automatic=enabled(process.env);
+    if(process.env.GLIIZ_AUTO==='true' && !automatic) throw Error('Configuration incomplète');
+    if(automatic) {
+      const uid=req.headers['x-enrollment-id'].slice(0,-course.length-1);
+      await registerOrder({uid,course,reference});
+    }
     const url = new URL(product.buy_url);
     url.searchParams.set('ref', reference);
-    return res.status(200).json({...product,buy_url:url.href,reference});
+    return res.status(200).json({...product,automatic,buy_url:url.href,reference});
   }
   catch{return res.status(503).json({error:'Paiement indisponible'});}
 }

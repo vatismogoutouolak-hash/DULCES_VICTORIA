@@ -1,3 +1,4 @@
+import webhook from './paid.mjs';
 import http from 'node:http';
 import {isIP} from 'node:net';
 import {readFile,realpath,stat} from 'node:fs/promises';
@@ -22,6 +23,7 @@ const LEGACY = new Map([
 ]);
 const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',txt:'text/plain; charset=utf-8',webp:'image/webp'};
 const API=new Map([
+  ['/api/gliiz-webhook',{handler:webhook,limit:180}],
   ['/api/gliiz',{handler:gliiz,limit:30}],
   ['/api/config',{handler:config,limit:180}],
   ['/api/video',{handler:video,limit:60}],

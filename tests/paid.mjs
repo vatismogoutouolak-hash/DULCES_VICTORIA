@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import {createHmac,randomBytes} from 'node:crypto';
+import {delivery} from '../server/paid.mjs';
+import {hosted} from '../server/gliiz.mjs';
+import {createServer} from '../server/hostinger.mjs';
+const env={GLIIZ_AUTO:'true',FIREBASE_PROJECT_ID:'dulces-victoria-7cf8f',GLIIZ_MERCHANT_PROJECT:'9883cf41-be50-4611-a41c-e46f5f35cf0e',GLIIZ_REFERENCE_SECRET:randomBytes(32).toString('hex'),GLIIZ_WEBHOOK_SECRET:'whsec_'+randomBytes(32).toString('hex')};
+const now=Date.now(), ts=String(Math.floor(now/1000));
+function sign(raw,t=ts){
+  return {'x-gliiz-timestamp':t,'x-gliiz-signature':'sha256='+createHmac('sha256',env.GLIIZ_WEBHOOK_SECRET).update(t+'.').update(raw).digest('hex')};
+}
+const calls=[];
+const grant=async p=>calls.push(p);
+for(const [course,url] of Object.entries(hosted)){
+  const d={id:'payment-'+course,product_id:url.split('/').pop(),client_reference:'DV-'+randomBytes(12).toString('hex').toUpperCase(),amount:19990,quantity:1,currency:'XAF',status:'completed'};
+  const event={event:'merchant.payment.completed',id:'event-'+course,project_id:env.GLIIZ_MERCHANT_PROJECT,data:d};
+  const raw=Buffer.from(JSON.stringify(event));
+  const test=(body,headers=sign(body))=>delivery(body,headers,env,grant,now);
+  assert.equal(await test(raw),204);
+  assert.deepEqual(calls.at(-1),{paymentId:d.id,reference:d.client_reference,eventId:event.id,course});
+  assert.equal(await test(raw,{}),401);
+  assert.equal(await test(raw,sign(raw,String(Number(ts)-310))),401);
+  assert.equal(await test(Buffer.concat([raw,Buffer.from(' ')]),sign(raw)),401);
+  assert.equal(await test(JSON.stringify({...event,project_id:'another'})),403);
+  assert.equal(await test(JSON.stringify({...event,event:'merchant.payment.failed'})),204);
+  for(const change of [{status:'pending'},{amount:100},{currency:'XOF'},{quantity:2},{product_id:'other'},{client_reference:'bad'},{id:''}])
+    assert.equal(await test(JSON.stringify({...event,data:{...d,...change}})),422);
+}
+assert.equal(calls.length,4);
+Object.assign(process.env,env);
+const server=createServer();
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+try{
+ const url='http://127.0.0.1:'+server.address().port+'/api/gliiz-webhook';
+ const body=JSON.stringify({event:'webhook.test',project_id:env.GLIIZ_MERCHANT_PROJECT});
+ assert.equal((await fetch(url,{method:'POST',body,headers:sign(body)})).status,204);
+ assert.equal((await fetch(url,{method:'POST',body})).status,401);
+ assert.equal((await fetch(url,{method:'POST',body:'x'.repeat(33000)})).status,413);
+ assert.equal((await fetch(url)).status,405);
+}finally{server.close()}
+console.log('PASS: 4 modules, signature, expiration, montant, devise, quantité, référence, projet, événement et routage HTTP.');

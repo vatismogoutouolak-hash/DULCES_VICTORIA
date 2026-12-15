@@ -1,0 +1,122 @@
+// Server-only. The caller MUST authenticate and validate the Gliiz payment,
+// merchant, amount, currency and product before calling grantPaid.
+import {createHash} from 'node:crypto';
+
+const modules = new Set(['chantilly','creme-au-beurre','gateaux-en-pot','buches-et-biscuits']);
+const digest = value => createHash('sha256').update(value).digest('hex');
+function requireState(condition, code) {
+  if (!condition) throw Object.assign(new Error(code), {code});
+}
+function validOrder(reference, course) {
+  requireState(typeof reference === 'string' && /^[a-zA-Z0-9_-]{16,128}$/.test(reference)
+    && modules.has(course), 'invalid-order');
+}
+function validUser(uid) {
+  requireState(typeof uid === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(uid), 'invalid-student');
+}
+async function student(tx, db, uid, course) {
+  validUser(uid);
+  const ref = db.doc('enrollments/'+uid+'_'+course);
+  const [profile, module, enrollment] = await tx.getAll(db.doc('users/'+uid), db.doc('courses/'+course), ref);
+  requireState(profile.data()?.role === 'student' && profile.data()?.status === 'active'
+    && profile.createTime, 'inactive-student');
+  requireState(module.data()?.status === 'published', 'unpublished-course');
+  const access = enrollment.data();
+  if (enrollment.exists) {
+    requireState(access?.userId === uid && access.courseId === course, 'inconsistent-enrollment');
+    requireState(['active','pending'].includes(access.status) && access.expiresAt == null, 'protected-enrollment');
+  }
+  return {ref, access, profileTime:profile.createTime};
+}
+
+// Use a separate collection for receipts. The enrollment schema must remain
+// compatible with the student listener and administrator security rules.
+export function createGrantStore(db, stamp) {
+  return {
+    async checkStore() {
+      const probe = db.doc('gliizSystem/writeCheck');
+      await db.runTransaction(async tx => {
+        await tx.get(probe);
+        tx.set(probe, {checkedAt:stamp()});
+      });
+      return true;
+    },
+    async registerOrder({uid, course, reference}) {
+      validOrder(reference, course);
+      validUser(uid);
+      return db.runTransaction(async tx => {
+        const order = db.doc('gliizOrders/'+reference);
+        const prior = await tx.get(order);
+        const {access, profileTime} = await student(tx, db, uid, course);
+        requireState(!access || access.status === 'pending', 'already-enrolled');
+        if (prior.exists) {
+          const row = prior.data();
+          requireState(row.uid === uid && row.course === course && row.status === 'pending'
+            && profileTime.isEqual(row.profileTime), 'order-conflict');
+        } else {
+          tx.create(order, {uid, course, profileTime, status:'pending', createdAt:stamp()});
+        }
+        return {status:'registered'};
+      });
+    },
+    async grantPaid({reference, course, paymentId,eventId}) {
+      validOrder(reference, course);
+      requireState(typeof paymentId === 'string' && paymentId.length <= 256
+        && paymentId.trim().length && paymentId.trim() === paymentId
+        && !/[\x00-\x1f\x7f]/.test(paymentId), 'invalid-payment');
+      const paymentHash = digest(paymentId);
+      return db.runTransaction(async tx => {
+        const order = db.doc('gliizOrders/'+reference);
+        const receipt = db.doc('gliizReceipts/'+paymentHash);
+        const [orderDoc, receiptDoc] = await tx.getAll(order, receipt);
+        const event = eventId && db.doc('gliizEvents/'+digest(eventId));
+        const prior = event && await tx.get(event);
+        if(prior?.exists) requireState(prior.data().paymentHash===paymentHash && receiptDoc.exists,'event-conflict');
+        const row = orderDoc.data();
+        requireState(row?.course === course, 'unmatched-order');
+        if (receiptDoc.exists) {
+          requireState(receiptDoc.data()?.reference === reference && row.status === 'paid'
+            && row.paymentHash === paymentHash, 'payment-conflict');
+          return {status:'duplicate'};
+        }
+        requireState(row.status === 'pending', 'order-conflict');
+        const {uid} = row;
+        const {ref, access, profileTime} = await student(tx, db, uid, course);
+        requireState(profileTime.isEqual(row.profileTime), 'profile-changed');
+        const updatedAt = stamp();
+        if (!access) tx.create(ref, {userId:uid, courseId:course, status:'active', createdAt:updatedAt, updatedAt});
+        else if (access.status === 'pending') tx.update(ref, {status:'active', updatedAt});
+        const status = access?.status === 'active' ? 'already_active' : 'granted';
+        if(event) tx.create(event,{paymentHash,updatedAt});
+        tx.create(receipt, {reference, course, status, recordedAt:updatedAt});
+        tx.update(order, {status:'paid', paymentHash, updatedAt});
+        return {status};
+      });
+    }
+  };
+}
+
+let store;
+async function connect() {
+  if (process.env.GLIIZ_BOT_EMAIL || process.env.GLIIZ_BOT_PASSWORD) {
+    const {createScoped} = await import('./scoped.mjs');
+    const {db,stamp} = createScoped();
+    return createGrantStore(db,stamp);
+  }
+  const {FIREBASE_PROJECT_ID:projectId, FIREBASE_CLIENT_EMAIL:clientEmail, FIREBASE_PRIVATE_KEY:key} = process.env;
+  requireState(projectId && Boolean(clientEmail) === Boolean(key), 'firebase-config');
+  const [{initializeApp,getApps,cert,applicationDefault},{getFirestore,FieldValue}] = await Promise.all([
+    import('firebase-admin/app'), import('firebase-admin/firestore')
+  ]);
+  const name = 'dv-gliiz-orders';
+  const app = getApps().find(a => a.name === name) || initializeApp({
+    projectId, credential:key ? cert({projectId, clientEmail, privateKey:key.replace(/\\n/g,'\n')}) : applicationDefault()
+  }, name);
+  return createGrantStore(getFirestore(app), () => FieldValue.serverTimestamp());
+}
+function getStore() {
+  return store ||= connect().catch(error => { store = undefined; throw error; });
+}
+export async function registerOrder(order) { return (await getStore()).registerOrder(order); }
+export async function grantPaid(payment) { return (await getStore()).grantPaid(payment); }
+export async function checkStore() { return (await getStore()).checkStore(); }
