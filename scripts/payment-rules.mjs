@@ -30,12 +30,13 @@ const block=`  function paymentWorker() {
    allow get, create, update: if paymentWorker();
   }
   match /gliizOrders/{ref} {
+   allow get: if admin();
    allow get: if paymentWorker();
    allow create: if paymentWorker() && ref.matches('^DV-[0-9A-F]{24}$') && request.resource.data.status == 'pending';
    allow update: if paymentWorker() && resource.data.status == 'pending' && request.resource.data.status == 'paid'
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updatedAt','status','paymentHash']);
   }
-  match /gliizReceipts/{hash} { allow get, create: if paymentWorker(); }
+  match /gliizReceipts/{hash} { allow get, create: if paymentWorker(); allow read: if admin(); }
   match /gliizEvents/{hash} { allow get, create: if paymentWorker(); }
 `;
 process.stdout.write(rules.replace(point,()=>block+point));

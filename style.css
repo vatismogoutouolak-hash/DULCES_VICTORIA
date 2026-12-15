@@ -903,3 +903,10 @@ html.brand-opening-reveal .brand-opening { animation-play-state: running; }
   from { opacity:.5; transform:perspective(900px) translateY(14px) rotateX(9deg); }
   to { opacity:1; transform:none; }
 }
+
+.dv-tracking{padding:clamp(1.2rem,4vw,2.5rem);border-radius:1.4rem;background:#fff6e9;color:#502b21;border:1px solid #edd1ae;margin-bottom:1.6rem;overflow-wrap:anywhere}
+.dv-tracking.is-ready{background:#eff9f1;border-color:#bddfc7;color:#193d30}
+.dv-tracking h2{margin:.5rem 0;font-size:clamp(1.55rem,3.4vw,2.55rem)}
+.dv-tracking small{display:block;margin-top:.65rem}
+.dv-tracking .actions{display:flex;gap:1rem;flex-wrap:wrap;align-items:center;margin-top:1.1rem}
+#my-courses{scroll-margin-top:8rem}

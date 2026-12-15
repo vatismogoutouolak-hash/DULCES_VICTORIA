@@ -1,6 +1,7 @@
 // Server-only. The caller MUST authenticate and validate the Gliiz payment,
 // merchant, amount, currency and product before calling grantPaid.
 import {createHash} from 'node:crypto';
+import {coursePrice} from './gliiz.mjs';
 
 const modules = new Set(['chantilly','creme-au-beurre','gateaux-en-pot','buches-et-biscuits']);
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -88,7 +89,9 @@ export function createGrantStore(db, stamp) {
         else if (access.status === 'pending') tx.update(ref, {status:'active', updatedAt});
         const status = access?.status === 'active' ? 'already_active' : 'granted';
         if(event) tx.create(event,{paymentHash,updatedAt});
-        tx.create(receipt, {reference, course, status, recordedAt:updatedAt});
+        // Scoped REST writes monetary amounts as decimal strings.
+        tx.create(receipt, {reference, course, uid, status, paymentId, ...(eventId ? {eventId} : {}),
+          amount:String(coursePrice(course,process.env)), currency:'XAF', recordedAt:updatedAt});
         tx.update(order, {status:'paid', paymentHash, updatedAt});
         return {status};
       });

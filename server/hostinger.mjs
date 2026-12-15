@@ -1,3 +1,4 @@
+import {startReconciliation} from './reconcile.mjs';
 import webhook from './paid.mjs';
 import http from 'node:http';
 import {isIP} from 'node:net';
@@ -161,6 +162,7 @@ if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url))
     if(!rel || (!rel.startsWith(`..${sep}`)&&rel!=='..'&&!isAbsolute(rel)))throw new Error('VIDEO_ROOT doit être hors du dossier public.');
   }
   const server=createServer();server.listen(port,host,()=>console.log(`DULCES VICTORIA écoute sur ${host}:${port}`));
+  startReconciliation();
   function shutdown(){server.close(()=>process.exit(0));setTimeout(()=>{server.closeAllConnections();process.exit(0);},10000).unref();}
   process.once('SIGTERM',shutdown);process.once('SIGINT',shutdown);
 }

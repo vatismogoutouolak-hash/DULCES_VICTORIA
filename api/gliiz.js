@@ -1,3 +1,4 @@
+import {expectPayment} from '../server/reconcile.mjs';
 import {checkout,knownCourse,enrollmentReferences} from '../server/gliiz.mjs';
 import {enabled} from '../server/paid.mjs';
 import {registerOrder} from '../server/grants.mjs';
@@ -18,6 +19,7 @@ export default async function handler(req,res){
     if(automatic) {
       const uid=req.headers['x-enrollment-id'].slice(0,-course.length-1);
       await registerOrder({uid,course,reference});
+      expectPayment();
     }
     const url = new URL(product.buy_url);
     url.searchParams.set('ref', reference);

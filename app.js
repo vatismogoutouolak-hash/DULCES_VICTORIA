@@ -448,12 +448,40 @@ function checkoutKey(user,id) { return 'dv:gliiz:' + user.uid + ':' + id; }
 function checkoutState(user,id) {
   try { return localStorage.getItem(checkoutKey(user,id)); } catch { return null; }
 }
-window.addEventListener('pageshow', event => {
-  if (event.persisted && studentRoute() && currentUser) {
-    if (modal.open && $('#checkout-feedback')) modal.close();
-    render();
+function refreshCheckout() {
+  if (location.hash !== '#espace' || !currentUser || authLoading || document.hidden) return;
+  if (!courses.some(course => checkoutState(currentUser,course.id))) return;
+  if (modal.open && $('#checkout-feedback')) modal.close();
+  if (!modal.open) {
+    stopWatchingStudent();
+    void student();
   }
+}
+window.addEventListener('pageshow', event => { if (event.persisted) refreshCheckout(); });
+document.addEventListener('visibilitychange', refreshCheckout);
+document.addEventListener('click',event => {
+  if (!event.target.closest('[data-my-courses]')) return;
+  const heading = $('#my-courses');
+  heading?.focus();
+  heading?.scrollIntoView({block:'start'});
 });
+function trackingPanel(user,course,row) {
+  const state = checkoutState(user,course.id);
+  if (!state || (row && !hasAccess(row) && row.status !== 'pending')) return '';
+  const active = hasAccess(row) && verifiedCourses.has(course.id) && studentEnrollmentUser === user;
+  const automatic = state.startsWith('auto:');
+  const ref = /^(?:auto:)?(DV-[A-F0-9]{24})$/.exec(state)?.[1];
+  const message = active ? 'Votre formation est accessible dans votre espace étudiant.'
+    : automatic ? 'Après le paiement sur Gliiz, revenez ici. Votre accès apparaîtra automatiquement après validation. Si vous avez été débité, ne payez pas à nouveau.'
+    : state === 'reported' ? 'L’école vérifie votre règlement. Ne payez pas une deuxième fois.'
+    : 'Une fois le paiement validé sur Gliiz, cliquez sur « J’ai payé » sous le module pour le signaler à l’école.';
+  return `<aside class="dv-tracking${active ? ' is-ready' : ''}" role="status" data-cms-exclude>
+    <p class="eyebrow">${active ? 'Accès confirmé' : 'Vérification en cours'}</p>
+    <h2>${escape(course.title)}</h2><p>${message}</p>
+    ${ref && !active ? `<small>Référence ${ref}</small>` : ''}
+    <div class="actions">${active ? `<a class="btn" href="#espace/${course.id}">Accéder à ma formation →</a>` : '<button class="btn outline small" data-refresh>Actualiser</button>'}
+    <button class="text-link" data-my-courses>Mes formations</button></div></aside>`;
+}
 document.addEventListener('click',async event => {
   const button = event.target.closest('[data-paid]');
   const user = currentUser;
@@ -474,7 +502,36 @@ document.addEventListener('click',async event => {
     toast('Signalement indisponible. Ne payez pas à nouveau. Contactez l’école avec votre reçu.');
   }
 });
-async function enroll(id, resume = false) {
+let paymentTab;
+let checkoutBusy = false;
+async function enroll(id, resume = false, clicked = false) {
+  if (checkoutBusy) return;
+  checkoutBusy = true;
+  let tab;
+  try {
+    if (clicked && currentUser && ready && !modal.open && (resume || !checkoutState(currentUser,id))) {
+      try {
+        tab = window.open('about:blank','_blank');
+        if (tab) {
+          tab.opener = null;
+          if (tab.opener !== null) throw new Error();
+          tab.document.title = 'Dulces Victoria · Paiement';
+          tab.document.body.textContent = 'Préparation du paiement sur Gliiz…';
+        }
+      } catch { tab?.close(); tab = null; }
+    }
+    await prepareCheckout(id,resume,url => {
+      if (tab && !tab.closed) {
+        try { tab.location.replace(url); paymentTab={id,user:currentUser}; tab = null; return; } catch {}
+      }
+      location.assign(url);
+    });
+  } finally {
+    tab?.close();
+    checkoutBusy = false;
+  }
+}
+async function prepareCheckout(id, resume, launch) {
   const course = courses.find(item => item.id === id);
   if (!course) return;
   if (!ready) {
@@ -534,19 +591,24 @@ async function enroll(id, resume = false) {
         url.username || url.password || url.hash || currency !== 'XAF' || price !== coursePrice(id) || (price === 100 && automatic !== true)) throw new Error();
     if (!valid()) return;
     localStorage.setItem(checkoutKey(user,id),automatic === true ? 'auto:' + reference : reference);
+    modal.close();
     history.replaceState(history.state,'','#espace');
-    feedback.textContent = 'Ouverture de Gliiz… Référence ' + reference;
-    location.assign(url.href);
+    window.scrollTo(0,0);
+    stopWatchingStudent();
+    void student();
+    launch(url.href);
   } catch {
     if (valid()) feedback.textContent = 'Paiement indisponible. Si vous avez déjà payé, ne recommencez pas. Contactez l’école avec votre reçu.';
   }
 }
+let verifiedCourses = new Set();
 let stopStudentEnrollments;
 let studentEnrollmentUser;
 function enrollmentFingerprint(rows) {
   return JSON.stringify(rows.map(row => [row.id, row.status, row.expiresAt?.toMillis?.() ?? null]).sort((a,b) => a[0].localeCompare(b[0])));
 }
 function stopWatchingStudent() {
+  verifiedCourses.clear();
   stopStudentEnrollments?.();
   stopStudentEnrollments = undefined;
   studentEnrollmentUser = undefined;
@@ -559,8 +621,17 @@ async function connectStudentEnrollments(user, initial) {
   try {
     const unsubscribe = await backend.watchStudentEnrollments(rows => {
       if (studentEnrollmentUser !== user || currentUser !== user) return;
+      const active = new Set(rows.filter(hasAccess).map(row => row.courseId));
+      const changed = courses.some(c => checkoutState(user,c.id) && active.has(c.id) !== verifiedCourses.has(c.id));
+      verifiedCourses = active;
+      if(paymentTab?.user===user && active.has(paymentTab.id)){
+
+        paymentTab=null;
+        try { window.focus(); } catch {}
+        document.title='Accès confirmé · Dulces Victoria';
+      }
       const next = enrollmentFingerprint(rows);
-      if (next === fingerprint) return;
+      if (next === fingerprint && (!changed || location.hash !== '#espace')) return;
       fingerprint = next;
       clearPlayer();
       toast('Vos accès de formation ont été mis à jour.');
@@ -648,12 +719,14 @@ async function student() {
     const owned = courses.filter(course => hasAccess(enrollmentFor(course)));
     const discover = courses.filter(course => !hasAccess(enrollmentFor(course)));
     const cardsFor = list => list.map(course => studentCard(course,enrollmentFor(course),progress[course.id]?.length || 0)).join('');
-    main.innerHTML = `<section class="container student-dashboard"><div class="student-welcome">
+    main.innerHTML = `<section class="container student-dashboard">
+      ${courses.map(course => trackingPanel(user,course,enrollmentFor(course))).join('')}
+      <div class="student-welcome">
       <div><p class="eyebrow">Votre espace étudiant</p><h1>Bonjour, <em>${escape(profile.name || user.displayName || 'bienvenue')}.</em></h1>
       <p>Retrouvez vos formations et reprenez vos leçons à votre rythme.</p></div>
       <button class="btn outline small" data-logout>Déconnexion</button></div>
       ${!user.emailVerified ? '<p class="notice">Vérifiez votre adresse e-mail à l’aide du message reçu lors de votre inscription.</p>' : ''}
-      <div class="student-section-title"><h2>Mes formations</h2></div>
+      <div class="student-section-title"><h2 id="my-courses" tabindex="-1">Mes formations</h2></div>
       ${owned.length ? `<div class="student-cards">${cardsFor(owned)}</div>` : '<p class="notice">Vos modules approuvés apparaîtront ici.</p>'}
       ${discover.length ? `<div class="student-section-title"><h2>Découvrir les formations</h2></div>
         <div class="student-cards">${cardsFor(discover)}</div>` : ''}
@@ -661,7 +734,9 @@ async function student() {
     if (pendingCourse && !modal.open) {
       const id = pendingCourse;
       pendingCourse = null;
-      void enroll(id);
+      const selected=courses.find(c=>c.id===id);
+      if(selected)openModal(`<h2 id="modal-title">${escape(selected.title)}</h2><p>Le paiement s’ouvrira dans un autre onglet. Votre formation apparaîtra ici après confirmation.</p><button type="button" class="btn" id="pay-after-login">Payer ${priceText(id)}</button>`);
+      $('#pay-after-login')?.addEventListener('click',()=>{modal.close();void enroll(id,false,true)},{once:true});
     }
   } catch (error) {
     if (!alive()) return;
@@ -783,7 +858,7 @@ let pendingIds = [];
 let stopPending;
 function paintPending() {
   const label = $('#admin-pending');
-  if (label) label.textContent = pendingIds.length ? `${pendingIds.length} commande(s) à vérifier` : 'Aucune commande à vérifier.';
+  if (label) label.textContent = pendingIds.length ? `${pendingIds.length} commande(s) à vérifier` : 'Aucune demande en attente de vérification manuelle.';
 }
 async function connectPending(user) {
   stopPending?.();
@@ -876,7 +951,30 @@ document.addEventListener('click', async event => {
     button.disabled = false;
   }
 });
-async function adminPage(){if(!currentUser||!admin){main.innerHTML=adminGate();return}const user=currentUser;main.innerHTML='<div class="loading">Chargement de l’administration…</div>';try{const data=await backend.adminGetData();if(location.hash!=='#admin'||currentUser!==user||!admin)return;main.innerHTML=`<div class="container dashboard"><div class="dashboard-head"><h1>Le bureau <em>de l’école.</em></h1><a href="#espace" class="btn outline small">Espace étudiant</a></div><div class="panel" id="demandes"><h3>Commandes & accès</h3><p id="admin-pending" role="status"></p><button type="button" class="text-link" id="enable-admin-notifications">Activer les alertes du navigateur</button> <button class="text-link" type="button" data-refresh>Actualiser les commandes</button><p>Vérifiez le règlement dans Gliiz avant d’autoriser l’accès. Une ancienne inscription ou un signalement ne prouve pas le paiement. Vérifiez la référence, le module et le montant encaissé. ${priceSummary}</p>${data.enrollments?.length?data.enrollments.map(e=>`<div class="lesson-row"><div><strong>${escape(e.displayName||e.email||e.userId||e.uid)}</strong><div class="meta">${escape(e.email||'')} · ${escape(courses.find(c=>c.id===e.courseId)?.title||e.courseId)} · ${escape(({pending:'En attente',active:'Actif',revoked:'Retiré'})[e.status]||e.status)}</div></div><div class="actions"><button type="button" class="text-link" data-reference="${escape(e.id)}" data-course-id="${escape(e.courseId)}">Voir la référence</button>${e.status!=='active'?`<button class="btn small" data-decision="active" data-id="${escape(e.id)}">Autoriser</button>`:''}${e.status!=='revoked'?`<button class="btn outline small" data-decision="revoked" data-id="${escape(e.id)}">${e.status==='pending'?'Refuser':'Retirer l’accès'}</button>`:''}</div></div>`).join(''):'<p>Aucune commande pour le moment.</p>'}</div>${adminStudentPanel(data.students)}<div class="panel"><h3>Catalogue vidéo</h3><p>Associez les vidéos privées du catalogue initial aux quatre modules. Les leçons déjà enregistrées restent en place.</p><button type="button" class="btn small" id="initialize-catalog">Synchroniser les leçons vidéo</button><p role="status" id="catalog-feedback"></p></div><div class="panel"><h3>Publier ou modifier une leçon</h3><p class="meta">Faites d’abord importer et convertir le fichier vidéo sur le serveur privé de l’école. Saisissez ci-dessous l’identifiant de la vidéo généré à l’import, puis enregistrez la leçon. Pour modifier une leçon, reprenez son identifiant de leçon existant.</p><form id="lesson-form"><div class="form-grid"><label>Module<select name="course">${courses.map(c=>`<option value="${c.id}">${c.title}</option>`).join('')}</select></label><label>Identifiant de la leçon<input name="id" required pattern="[a-z0-9-]+" placeholder="ex. genoise-classique" maxlength="80"></label><label>Titre<input name="title" required maxlength="200"></label><label>Partie du programme<input name="module" required maxlength="200"></label><label>Durée<input name="duration" required maxlength="80" placeholder="ex. 12 min"></label><label>Ordre<input name="order" type="number" required min="1" max="999" value="1"></label></div><label>Identifiant de la vidéo<input name="videoAssetId" required pattern="[a-zA-Z0-9_\\-]+" maxlength="128"></label><button class="btn" type="submit">Enregistrer la leçon</button><p role="status" id="admin-feedback"></p></form></div></div>`;const seed = $('#initialize-catalog');
+let stopReceipts;
+async function showReceipts(user,data){
+  stopReceipts?.();
+  const box=$('#dv-receipts');
+  const valid=()=>box?.isConnected&&user===currentUser&&admin&&location.hash==='#admin';
+  const fail=()=>{if(valid())box.textContent='Lecture des reçus indisponible. Actualisez le tableau de bord.'};
+  try {
+    const unsub=await backend.watchReceipts(rows=>{
+      if(!valid())return;
+      box.innerHTML=rows.length?rows.map(row=>{
+        const student=data.students.find(x=>x.uid===row.uid);
+        const date=row.recordedAt.toDate().toLocaleString('fr-FR',{timeZone:'Africa/Douala',dateStyle:'medium',timeStyle:'short'});
+        const amount=row.amount ? Number(row.amount).toLocaleString('fr-FR')+' FCFA' : 'Montant non enregistré';
+        return `<article class="lesson-row" style="flex-wrap:wrap;overflow-wrap:anywhere"><div style="min-width:0"><strong>${escape(student?.name||student?.email||row.uid||'Étudiant')}</strong>
+        <div class="meta">${escape(student?.email||'')} · ${escape(courses.find(x=>x.id===row.course)?.title||row.course)}</div>
+        <div class="meta">Enregistré le ${escape(date)} (Douala) · ${escape(row.reference)}</div>
+        ${row.paymentId?'<small>Transaction Gliiz '+escape(row.paymentId)+'</small>':''}</div>
+        <div><strong>${escape(amount)}</strong><div class="meta">Paiement confirmé</div></div></article>`;
+      }).join(''):'<p>Aucun paiement confirmé enregistré.</p>';
+    },fail);
+    if(valid())stopReceipts=unsub;else unsub();
+  }catch{fail()}
+}
+async function adminPage(){if(!currentUser||!admin){main.innerHTML=adminGate();return}const user=currentUser;main.innerHTML='<div class="loading">Chargement de l’administration…</div>';try{const data=await backend.adminGetData();if(location.hash!=='#admin'||currentUser!==user||!admin)return;main.innerHTML=`<div class="container dashboard"><div class="dashboard-head"><h1>Le bureau <em>de l’école.</em></h1><a href="#espace" class="btn outline small">Espace étudiant</a></div><section class="panel" data-cms-exclude><h2>Paiements Gliiz</h2><p class="meta">Les 100 derniers règlements confirmés, du plus récent au plus ancien.</p><div id="dv-receipts" aria-live="polite">Lecture des reçus…</div></section><div class="panel" id="demandes"><h3>Commandes & accès</h3><p id="admin-pending" role="status"></p><button type="button" class="text-link" id="enable-admin-notifications">Activer les alertes du navigateur</button> <button class="text-link" type="button" data-refresh>Actualiser les commandes</button><p>Les paiements confirmés ouvrent automatiquement les accès. Pour toute attribution manuelle, vérifiez le règlement dans Gliiz. Une ancienne inscription ou un signalement ne prouve pas le paiement. Vérifiez la référence, le module et le montant encaissé. ${priceSummary}</p>${data.enrollments?.length?data.enrollments.map(e=>`<div class="lesson-row"><div><strong>${escape(e.displayName||e.email||e.userId||e.uid)}</strong><div class="meta">${escape(e.email||'')} · ${escape(courses.find(c=>c.id===e.courseId)?.title||e.courseId)} · ${escape(({pending:'En attente',active:'Actif',revoked:'Retiré'})[e.status]||e.status)}</div></div><div class="actions"><button type="button" class="text-link" data-reference="${escape(e.id)}" data-course-id="${escape(e.courseId)}">Voir la référence</button>${e.status!=='active'?`<button class="btn small" data-decision="active" data-id="${escape(e.id)}">Autoriser</button>`:''}${e.status!=='revoked'?`<button class="btn outline small" data-decision="revoked" data-id="${escape(e.id)}">${e.status==='pending'?'Refuser':'Retirer l’accès'}</button>`:''}</div></div>`).join(''):'<p>Aucun accès enregistré pour le moment.</p>'}</div>${adminStudentPanel(data.students)}<div class="panel"><h3>Catalogue vidéo</h3><p>Associez les vidéos privées du catalogue initial aux quatre modules. Les leçons déjà enregistrées restent en place.</p><button type="button" class="btn small" id="initialize-catalog">Synchroniser les leçons vidéo</button><p role="status" id="catalog-feedback"></p></div><div class="panel"><h3>Publier ou modifier une leçon</h3><p class="meta">Faites d’abord importer et convertir le fichier vidéo sur le serveur privé de l’école. Saisissez ci-dessous l’identifiant de la vidéo généré à l’import, puis enregistrez la leçon. Pour modifier une leçon, reprenez son identifiant de leçon existant.</p><form id="lesson-form"><div class="form-grid"><label>Module<select name="course">${courses.map(c=>`<option value="${c.id}">${c.title}</option>`).join('')}</select></label><label>Identifiant de la leçon<input name="id" required pattern="[a-z0-9-]+" placeholder="ex. genoise-classique" maxlength="80"></label><label>Titre<input name="title" required maxlength="200"></label><label>Partie du programme<input name="module" required maxlength="200"></label><label>Durée<input name="duration" required maxlength="80" placeholder="ex. 12 min"></label><label>Ordre<input name="order" type="number" required min="1" max="999" value="1"></label></div><label>Identifiant de la vidéo<input name="videoAssetId" required pattern="[a-zA-Z0-9_\\-]+" maxlength="128"></label><button class="btn" type="submit">Enregistrer la leçon</button><p role="status" id="admin-feedback"></p></form></div></div>`;void showReceipts(user,data);const seed = $('#initialize-catalog');
 seed.onclick = async () => {
   const feedback = $('#catalog-feedback');
   seed.disabled = true;
@@ -944,7 +1042,7 @@ function contact(){
       </div>
     </section>`;
 }
-function renderPage(){if (!studentRoute()) stopWatchingStudent();let route;try{route=decodeURIComponent(location.hash.slice(1)||'accueil')}catch{route='introuvable'};modal.close();clearPlayer();if(studentRoute()){student();if(route==='inscription'&&!authLoading&&!currentUser&&!modal.open)auth('signup');return}if(route==='admin'){adminPage();return}if(route.startsWith('formation/')){const c=courses.find(c=>c.id===route.split('/')[1]);main.innerHTML=c?coursePage(c):title('PAGE INTROUVABLE','Cette formation est introuvable.')+'<div class="container section"><a href="#formations" class="btn">Nos formations →</a></div>';document.title=c?`${c.title} — DULCES VICTORIA`:'DULCES VICTORIA';return}document.title={
+function renderPage(){if(location.hash!=='#admin'||!admin){stopReceipts?.();stopReceipts=undefined;}if (!studentRoute()) stopWatchingStudent();let route;try{route=decodeURIComponent(location.hash.slice(1)||'accueil')}catch{route='introuvable'};modal.close();clearPlayer();if(studentRoute()){student();if(route==='inscription'&&!authLoading&&!currentUser&&!modal.open)auth('signup');return}if(route==='admin'){adminPage();return}if(route.startsWith('formation/')){const c=courses.find(c=>c.id===route.split('/')[1]);main.innerHTML=c?coursePage(c):title('PAGE INTROUVABLE','Cette formation est introuvable.')+'<div class="container section"><a href="#formations" class="btn">Nos formations →</a></div>';document.title=c?`${c.title} — DULCES VICTORIA`:'DULCES VICTORIA';return}document.title={
   creations:'Nos créations pâtissières — DULCES VICTORIA',
   formations:'Formations vidéo de pâtisserie — DULCES VICTORIA',
   'a-propos':'Notre méthode — DULCES VICTORIA',
@@ -1243,7 +1341,7 @@ setInterval(()=>{
   if (countdown) updateCountdown(countdown);
 }, 1000);
 function applyFilters(){const results=courses.filter(c=>(filter==='all'||c.category===filter)&&`${c.title} ${c.short} ${c.groups.flat(2).join(' ')}`.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(search.normalize('NFD').replace(/[\u0300-\u036f]/g,'')));$('#catalog').innerHTML=results.length?results.map(card).join(''):'<p class="empty" role="status">Aucune formation ne correspond à votre recherche.</p>';observeReveals($('#catalog'))}
-document.addEventListener('click',async e=>{if(e.target.closest('[data-admin-retry]')){location.reload();return}const authButton=e.target.closest('[data-auth]');if(authButton){auth(authButton.dataset.auth);return}const en=e.target.closest('[data-enroll]');if(en){enroll(en.dataset.enroll,en.hasAttribute('data-resume'));return}if(e.target.closest('[data-logout]')){try{await backend.logout();toast('Vous êtes déconnecté.')}catch(err){toast(errorMessage(err))}return}const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>{x.classList.toggle('active',x===f);x.setAttribute('aria-pressed',String(x===f))});applyFilters();return}if(e.target.closest('[data-refresh]'))render();const d=e.target.closest('[data-decision]');if(d){if(d.dataset.decision==='revoked'&&!confirm('Confirmer le retrait ou le refus de cet accès ?'))return;d.disabled=true;try{await backend.adminUpdateEnrollment(d.dataset.id,d.dataset.decision,initialCatalog());await adminPage();toast('Accès mis à jour.')}catch(err){toast(errorMessage(err));d.disabled=false}}});document.addEventListener('input',e=>{if(e.target.matches('.search')){search=e.target.value.toLocaleLowerCase('fr');applyFilters()}});
+document.addEventListener('click',async e=>{if(e.target.closest('[data-admin-retry]')){location.reload();return}const authButton=e.target.closest('[data-auth]');if(authButton){auth(authButton.dataset.auth);return}const en=e.target.closest('[data-enroll]');if(en){enroll(en.dataset.enroll,en.hasAttribute('data-resume'),true);return}if(e.target.closest('[data-logout]')){try{await backend.logout();toast('Vous êtes déconnecté.')}catch(err){toast(errorMessage(err))}return}const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>{x.classList.toggle('active',x===f);x.setAttribute('aria-pressed',String(x===f))});applyFilters();return}if(e.target.closest('[data-refresh]'))render();const d=e.target.closest('[data-decision]');if(d){if(d.dataset.decision==='revoked'&&!confirm('Confirmer le retrait ou le refus de cet accès ?'))return;d.disabled=true;try{await backend.adminUpdateEnrollment(d.dataset.id,d.dataset.decision,initialCatalog());await adminPage();toast('Accès mis à jour.')}catch(err){toast(errorMessage(err));d.disabled=false}}});document.addEventListener('input',e=>{if(e.target.matches('.search')){search=e.target.value.toLocaleLowerCase('fr');applyFilters()}});
 $('.menu').onclick=()=>{trainingMenu.open=false;const expanded=$('.menu').getAttribute('aria-expanded')==='true';$('.menu').setAttribute('aria-expanded',String(!expanded));$('.menu').setAttribute('aria-label',expanded?'Ouvrir le menu':'Fermer le menu');$('#navigation').classList.toggle('open',!expanded)};$('#account').onclick=()=>{if(currentUser)location.hash='espace';else auth('login')};window.addEventListener('hashchange',()=>{trainingMenu.open=false;$('#navigation').classList.remove('open');$('.menu').setAttribute('aria-expanded','false');$('.menu').setAttribute('aria-label','Ouvrir le menu');render();window.scrollTo(0,0);main.focus({preventScroll:true})});$('#year').textContent=new Date().getFullYear();render();
 try {
   ready = await backend.backendReady();

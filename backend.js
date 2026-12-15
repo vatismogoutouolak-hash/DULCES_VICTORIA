@@ -378,3 +378,22 @@ export async function saveSiteEditor(value, expected, publish = false) {
     if (publish) transaction.set(published, data);
   });
 }
+
+export async function watchReceipts(onRows,onError) {
+  const s=await adminServices();
+  const query=s.db.query(s.db.collection(s.d,'gliizReceipts'),s.db.orderBy('recordedAt','desc'),s.db.limit(100));
+  return s.db.onSnapshot(query,{includeMetadataChanges:true},async snapshot=>{
+    if(snapshot.metadata.fromCache)return;
+    try {
+      const rows=await Promise.all(snapshot.docs.map(async doc=>{
+        const row=doc.data();
+        if(!row.uid && /^DV-[A-F0-9]{24}$/.test(row.reference)) {
+          const order=await s.db.getDocFromServer(s.db.doc(s.d,'gliizOrders',row.reference));
+          row.uid=order.data()?.uid;
+        }
+        return row;
+      }));
+      onRows(rows);
+    } catch(e){onError(e)}
+  },onError);
+}
