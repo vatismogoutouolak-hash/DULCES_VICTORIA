@@ -4,6 +4,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY index.html style.css opening.js app.js backend.js site-editor.js cover.webp cover-mobile.webp logo-dulces-victoria.webp icone-dulces-victoria.webp ./
 COPY creations ./creations
+COPY react-bits ./react-bits
 COPY scripts/build.mjs ./scripts/build.mjs
 RUN node scripts/build.mjs
 

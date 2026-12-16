@@ -266,10 +266,10 @@ function discoveryGuide(course) {
 function home(){
   const reviews=courses.flatMap(course=>readStudentReviews(courseReviewData(course).reviews).slice(0,2).map(review=>({...review,course})));
   return `<section class="cover-hero" aria-labelledby="cover-title">
-    <picture class="cover-image">
+    <div class="cover-visual"><picture class="cover-image">
       <source media="(max-width: 700px)" srcset="/cover-mobile.webp">
       <img src="/cover.webp" alt="" width="1600" height="900" fetchpriority="high">
-    </picture>
+    </picture><div class="cover-detail" data-cms-exclude aria-hidden="true"><img src="/creations/gateau-bouquet-rose.webp" alt="" width="260" height="300"></div></div>
     <div class="container cover-content">
       <p class="eyebrow">Dulces Victoria · Guinée équatoriale</p>
       <h1 id="cover-title">Apprenez à réaliser<br>vos gâteaux de fête</h1>
@@ -644,7 +644,7 @@ async function connectStudentEnrollments(user, initial) {
 const studentPhotos = {chantilly:'petites-voitures', 'creme-au-beurre':'licorne-doree', 'gateaux-en-pot':'desserts-en-pot'};
 const studentPhoto = course => studentPhotos[course.id]
   ? `/creations/gateau-${studentPhotos[course.id]}.webp`
-  : photo(course.image);
+  : course.id==='buches-et-biscuits' ? '/creations/module-biscuits.webp' : photo(course.image);
 const hasAccess = enrollment => enrollment?.status === 'active' &&
   (!enrollment.expiresAt || enrollment.expiresAt.toMillis() > Date.now());
 const lessonLink = (id, lesson) => `#espace/${id}/${encodeURIComponent(lesson.id)}`;
@@ -1114,6 +1114,7 @@ function animateHomeFacts() {
   cancelAnimationFrame(factsFrame);
   const section = main.querySelector('.home-facts');
   if (!section || matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+  if (document.documentElement.classList.contains('dv-premium-ready')) { section.classList.add('facts-in-view'); return; }
   const counters = [...section.querySelectorAll('dd')].flatMap(node => {
     const match = node.textContent.match(/^(.*?)([0-9]{1,3})([^0-9]*)$/);
     if (!match) return [];

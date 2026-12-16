@@ -1,0 +1,76 @@
+/* Editorial preview: intact photographs, warm paper, muted burgundy and champagne. */
+#main > .cover-hero {
+  --dv-photo-radius: 48% 48% 20px 20px / 30% 30% 20px 20px;
+  display:grid; grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);
+  align-items:center; gap:clamp(30px,5vw,84px);
+  min-height:0; padding:clamp(45px,5vw,84px) max(32px,calc((100vw - 1180px)/2)) clamp(56px,6vw,94px);
+  background:radial-gradient(ellipse at 95% 0%,#f3dce8 0%,transparent 53%),linear-gradient(125deg,#fffbf6 5%,#fcf4ef 54%,#fbeaf1 100%);
+  color:var(--ink); overflow:clip; position:relative;
+}
+#main > .cover-hero::after {content:none}
+#main > .cover-hero .cover-content {grid-column:1;grid-row:1; width:100%;max-width:none;padding:0;margin:0;animation:none}
+#main > .cover-hero .cover-content > * {animation:none}
+#main > .cover-hero .eyebrow {color:#8e255e;letter-spacing:.18em;display:flex;align-items:center;gap:10px;font-size:11px;margin:0 0 25px}
+#main > .cover-hero .eyebrow::before {content:"";width:32px;height:1px;background:#c99442;flex:none}
+#main > .cover-hero h1,.rb-hero-heading {font-family:Georgia,serif;font-weight:400;font-size:clamp(45px,5.1vw,77px);letter-spacing:-.055em;line-height:1.02;color:#3d1830;max-width:none;margin:0 0 25px}
+.rb-hero-heading p {font:inherit;letter-spacing:inherit;line-height:inherit;color:inherit;margin:0;column-gap:0}
+.rb-hero-heading p+p{margin-top:3px}
+.rb-hero-heading .rb-title-accent{color:#9d3c69;font-style:italic}
+#main > .cover-hero h1 {max-width:15ch}
+#main > .cover-hero .hero-intro {color:#755864;font-size:clamp(15px,1.2vw,18px);line-height:1.75;max-width:44ch;margin:0 0 28px}
+#main > .cover-hero .btn.light {background:#45162f;color:#fff9fb;border-color:#45162f;min-height:50px;box-shadow:0 8px 20px #45162f14}
+#main > .cover-hero .btn.light:hover{background:#77234f}
+#main > .cover-hero .cover-secondary{background:transparent;color:#692950;border-color:#c9a7ba;min-height:50px}
+#main > .cover-hero .cover-secondary:hover{background:#f4e0eb}
+.cover-visual{grid-column:2;grid-row:1;position:relative;width:100%;height:clamp(440px,43vw,580px);isolation:isolate;padding:10px 10px 0 13px}
+.cover-visual::before {content:"";position:absolute;inset:0 0 13px 0;border:1px solid #c9944266;border-radius:var(--dv-photo-radius);z-index:-1}
+#main > .cover-hero .cover-image,.rb-cover-media {position:absolute;inset:10px 10px 0 13px;width:auto;height:auto;border-radius:var(--dv-photo-radius);z-index:0}
+#main > .cover-hero .cover-image {overflow:hidden;background:#5d3424}
+#main > .cover-hero .cover-image img,.rb-cover-media img {object-fit:cover;object-position:72% center}
+.rb-cover-media{z-index:1}
+.cover-visual .cover-detail{position:absolute;z-index:3;left:-22px;bottom:-18px;width:clamp(105px,12vw,160px);aspect-ratio: .85;border:7px solid #fffaf4;border-radius:16px;overflow:hidden;box-shadow:0 14px 40px #3d18302b;transform:rotate(-7deg);pointer-events:none}
+.cover-detail img {width:100%;height:100%;object-fit:cover}
+.cover-image.rb-enhanced{opacity:0}
+.rb-enhanced:is(h1,h2,dd) {position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;margin:-1px!important;padding:0!important;border:0!important}
+.rb-heading {color:var(--ink)}
+.rb-section-heading{font-family:Georgia,serif;font-size:clamp(35px,4vw,54px);font-weight:400;letter-spacing:-.045em;line-height:1.08;margin:0 0 4px}
+.rb-section-heading p{font:inherit;letter-spacing:inherit;line-height:inherit;color:inherit;margin:0}
+.home-facts{background:#fffaf6;border-block:1px solid #ead5d9}
+.home-facts dl {padding-block:26px}
+.home-facts dl > div{display:flex;flex-direction:column-reverse;align-items:flex-start;gap:4px;min-width:0}
+.home-facts dl > div::after {background:#c99442;height:1px}
+.home-facts .rb-counter,.home-facts dd{font-family:Georgia,serif;color:#8e255e;font-weight:400;font-size:clamp(18px,2.8vw,37px);line-height:1.1;letter-spacing:-.035em}
+.home-facts dt{color:#755864;font-size:clamp(10px,1.2vw,13px)}
+.preview-showcase {background:linear-gradient(180deg,#f9edf2,#fdf6f7);padding-top:clamp(44px,6vw,85px);padding-bottom:40px}
+.preview-showcase-track figure {width:clamp(158px,20vw,270px)}
+.preview-showcase-track img {border-radius:18px;aspect-ratio:.92;box-shadow:0 6px 16px #45162f10}
+.preview-showcase-track button img{transition:transform .55s cubic-bezier(.2,.7,.2,1)}
+.preview-showcase-track button:hover img{transform:scale(1.025)}
+.preview-featured{background:#fffbf7}
+.preview-featured #catalog > .course-card{border-radius:20px;box-shadow:0 8px 30px #45162f0a;transition:box-shadow .35s,border-color .35s}
+.preview-featured #catalog > .course-card:hover{border-color:#c9944285;box-shadow:0 16px 35px #45162f12}
+.preview-featured .card-image img {aspect-ratio:1.15}
+.rb-course-glare{position:absolute;inset:0;display:block;z-index:2}
+.rb-course-glare .glare-hover{display:block}
+@media(max-width:1023px){
+  #main > .cover-hero{gap:25px;padding-inline:30px}
+  #main > .cover-hero h1,.rb-hero-heading{font-size:clamp(42px,5.5vw,62px)}
+  .cover-visual{height:440px}
+  .cover-visual .cover-detail{left:-12px;width:115px}
+}
+@media(max-width:700px){
+  #main > .cover-hero{grid-template-columns:minmax(0,1fr);padding:35px 20px 38px;gap:25px}
+  #main > .cover-hero .cover-content{grid-column:1;grid-row:1}
+  #main > .cover-hero .eyebrow{margin-bottom:16px;font-size:9px}
+  #main > .cover-hero h1,.rb-hero-heading{font-size:clamp(42px,12vw,54px);margin-bottom:16px}
+  #main > .cover-hero .hero-intro{font-size:15px;line-height:1.6;margin-bottom:20px}
+  #main > .cover-hero .cover-actions{gap:8px}
+  #main > .cover-hero .cover-actions .btn{min-height:44px;padding:11px 14px;font-size:11px}
+  .cover-visual{grid-column:1;grid-row:2;height:clamp(320px,90vw,420px);max-width:450px;justify-self:center}
+  .cover-visual .cover-detail{width:105px;left:-2px;bottom:-11px;border-width:5px}
+  .home-facts dl{width:calc(100% - 32px);padding-block:18px}
+  .home-facts dl > div {align-items:flex-start;gap:6px}
+  .home-facts .rb-counter,.home-facts dd{font-size:clamp(15px,4.4vw,20px)}
+  .rb-section-heading{font-size:36px}
+}
+@media(prefers-reduced-motion:reduce){.preview-showcase-track button img{transition:none}}
