@@ -13,6 +13,10 @@
     "node": "24.x"
   },
   "dependencies": {
-    "firebase-admin": "14.5.1"
+    "esbuild": "0.25.12",
+    "firebase-admin": "14.5.1",
+    "ogl": "1.0.11",
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
   }
 }

@@ -1,0 +1,12 @@
+/* Preserve the original photograph, gradient and foreground content. */
+.cover-hero { min-height: 600px; }
+.cover-dither { position: absolute; inset: 0; z-index: -2; }
+.cover-hero::after { pointer-events: none; }
+.cover-content { pointer-events: none; }
+.cover-content a, .cover-content button { pointer-events: auto; }
+@media (max-width: 700px) {
+  .cover-hero { min-height: 620px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cover-dither { display: none; }
+}
