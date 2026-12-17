@@ -37,6 +37,16 @@ for(const [course,url] of Object.entries(hosted)){
     assert.equal(await test(JSON.stringify({...event,data:{...d,...change}})),422);
 }
 assert.equal(calls.length,4);
+const paidAt=new Date(now-1000).toISOString();
+const termEvent={event:'merchant.payment.completed',id:'signed-term-event',project_id:env.GLIIZ_MERCHANT_PROJECT,created_at:paidAt,data:{id:'term-payment',product_id:hosted.chantilly.split('/').pop(),client_reference:'DV-F'+'A'.repeat(23),amount:19990,quantity:1,currency:'XAF',status:'completed'}};
+const termRaw=JSON.stringify(termEvent);
+const termCalls=[];
+assert.equal(await delivery(termRaw,sign(termRaw),{...env,DV_ACCESS_TERM_MONTHS:'12'},async p=>termCalls.push(p),now),204);
+assert.equal(termCalls[0].completedAt,paidAt);
+const exact=JSON.stringify({...termEvent,data:{...termEvent.data,completed_at:new Date(now-2000).toISOString()}});
+assert.equal(await delivery(exact,sign(exact),{...env,DV_ACCESS_TERM_MONTHS:'12'},async p=>termCalls.push(p),now),204);
+assert.equal(termCalls[1].completedAt,new Date(now-2000).toISOString());
+
 Object.assign(process.env,env);
 const server=createServer();
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -49,3 +59,4 @@ try{
  assert.equal((await fetch(url)).status,405);
 }finally{server.close()}
 console.log('PASS: 4 modules, signature, expiration, montant, devise, quantité, référence, projet, événement et routage HTTP.');
+
