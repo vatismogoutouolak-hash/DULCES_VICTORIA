@@ -116,5 +116,5 @@ export function createScoped(env=process.env, request=fetch) {
       }
     }
   };
-  return {db,stamp:()=>SERVER_TIME};
+  return {db,stamp:()=>SERVER_TIME,expiryTimestamp:ms=>new Time(new Date(ms).toISOString())};
 }

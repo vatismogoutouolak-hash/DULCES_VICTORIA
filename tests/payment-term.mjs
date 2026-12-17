@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {annualExpiry} from '../server/payment-term.mjs';
+const env={DV_ACCESS_TERM_MONTHS:'12',DV_ACCESS_TERM_START_AT:'2024-02-01T00:00:00Z'};
+assert.equal(annualExpiry(undefined,{}),null);
+assert.equal(annualExpiry('2024-01-31T10:00:00Z',env),null);
+assert.equal(annualExpiry('2024-02-29T10:00:00Z',env),Date.parse('2025-02-28T10:00:00Z'));
+assert.equal(annualExpiry('2025-03-02T10:00:00+01:00',env),Date.parse('2026-03-02T09:00:00Z'));
+assert.throws(()=>annualExpiry('junk',env),/invalid-payment-term-date/);
+assert.throws(()=>annualExpiry('2024-02-29T10:00:00Z',{DV_ACCESS_TERM_MONTHS:'12'}),/invalid-payment-term-date/);
+console.log('PASS: term disabled, cutoff, timezone, exact 12-month anniversary and leap-day clamp.');

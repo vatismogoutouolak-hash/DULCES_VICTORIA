@@ -12,13 +12,16 @@ export default async function handler(req,res){
     const lookup = req.query.lookup === '1';
     const refs = await enrollmentReferences(req.headers,course,process.env,fetch,lookup);
     if (lookup) return res.status(200).json(refs);
+    const termsVersion=process.env.DV_TERMS_VERSION;
+    if (termsVersion && req.headers['x-dv-terms-version']!==termsVersion)
+      return res.status(400).json({error:'Veuillez accepter les conditions d’accès en vigueur.'});
     const {reference} = refs;
     const product = await checkout(course,process.env,fetch);
     const automatic=enabled(process.env);
     if(process.env.GLIIZ_AUTO==='true' && !automatic) throw Error('Configuration incomplète');
     if(automatic) {
       const uid=req.headers['x-enrollment-id'].slice(0,-course.length-1);
-      await registerOrder({uid,course,reference});
+      await registerOrder({uid,course,reference,...(termsVersion ? {termsVersion} : {})});
       expectPayment();
     }
     const url = new URL(product.buy_url);

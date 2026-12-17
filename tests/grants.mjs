@@ -7,7 +7,7 @@ const payment = {course, reference, paymentId:'test-payment-1'};
 const path = 'enrollments/'+uid+'_'+course;
 const profile = 'users/'+uid;
 const enrollment = {userId:uid, courseId:course, createdAt:1, status:'pending'};
-function fixture() {
+function fixture(options) {
   const rows = new Map([[profile,{status:'active',role:'student'}], ['courses/'+course, {status:'published'}]]);
   let creation = {isEqual(other){return this === other;}};
   const db = {
@@ -24,7 +24,7 @@ function fixture() {
       return result;
     }
   };
-  return {rows, ...createGrantStore(db,()=>42), replaceProfile(){creation={...creation};}};
+  return {rows, ...createGrantStore(db,()=>42,options), replaceProfile(){creation={...creation};}};
 }
 const f=fixture();
 assert.equal(await f.checkStore(),true);
@@ -71,4 +71,30 @@ for (const status of ['pending','active']) {
   assert.equal(g.rows.get(path).createdAt,1);
   assert.equal(g.rows.get(path).status,'active');
 }
-console.log('PASS: simulated Firestore grants, mapping, idempotency, revocation, suspension, expiry and replay.');
+
+const policy = {env:{DV_ACCESS_TERM_MONTHS:'12',DV_ACCESS_TERM_START_AT:'2026-01-01T00:00:00Z',DV_TERMS_VERSION:'2026-12-17'},expiryTimestamp:ms=>ms};
+const fresh=fixture(policy);
+await assert.rejects(fresh.registerOrder(order),/terms-version/);
+await fresh.registerOrder({...order,termsVersion:'2026-12-17'});
+assert.equal(fresh.rows.get('gliizOrders/'+reference).termsVersion,'2026-12-17');
+assert.equal(fresh.rows.get('gliizOrders/'+reference).termsAcceptedAt,42);
+await assert.rejects(fresh.grantPaid(payment),/invalid-payment-term-date/);
+await fresh.grantPaid({...payment,completedAt:'2026-02-01T15:00:00Z'});
+assert.equal(fresh.rows.get(path).expiresAt,Date.parse('2027-02-01T15:00:00Z'));
+assert.equal((await fresh.grantPaid(payment)).status,'duplicate');
+const pending=fixture(policy);
+await pending.registerOrder({...order,termsVersion:'2026-12-17'});
+pending.rows.set(path,{...enrollment});
+await pending.grantPaid({...payment,completedAt:'2026-02-01T15:00:00Z'});
+assert.equal(pending.rows.get(path).expiresAt,Date.parse('2027-02-01T15:00:00Z'));
+const legacy=fixture(policy);
+await legacy.registerOrder({...order,termsVersion:'2026-12-17'});
+legacy.rows.set(path,{...enrollment,status:'active'});
+await legacy.grantPaid({...payment,completedAt:'2026-02-01T15:00:00Z'});
+assert.equal(legacy.rows.get(path).expiresAt,undefined);
+const older=fixture(policy);
+await older.registerOrder({...order,termsVersion:'2026-12-17'});
+await older.grantPaid({...payment,completedAt:'2025-12-31T15:00:00Z'});
+assert.equal(older.rows.get(path).expiresAt,undefined);
+console.log('PASS: simulated Firestore grants, mapping, idempotency, revocation, suspension, expiry, consent and replay.');
+

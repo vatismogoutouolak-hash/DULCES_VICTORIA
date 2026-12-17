@@ -1,6 +1,8 @@
 // Server-only. The caller MUST authenticate and validate the Gliiz payment,
 // merchant, amount, currency and product before calling grantPaid.
 import {notifySale} from './payment-alert.mjs';
+import {queuePaymentMail} from './payment-email.mjs';
+import {annualExpiry} from './payment-term.mjs';
 import {createHash} from 'node:crypto';
 import {coursePrice} from './gliiz.mjs';
 
@@ -28,12 +30,12 @@ async function student(tx, db, uid, course) {
     requireState(access?.userId === uid && access.courseId === course, 'inconsistent-enrollment');
     requireState(['active','pending'].includes(access.status) && access.expiresAt == null, 'protected-enrollment');
   }
-  return {ref, access, profileTime:profile.createTime};
+  return {ref, access, email:profile.data()?.email, profileTime:profile.createTime};
 }
 
 // Use a separate collection for receipts. The enrollment schema must remain
 // compatible with the student listener and administrator security rules.
-export function createGrantStore(db, stamp) {
+export function createGrantStore(db, stamp, {expiryTimestamp,env=process.env}={}) {
   return {
     async checkStore() {
       const probe = db.doc('gliizSystem/writeCheck');
@@ -43,9 +45,10 @@ export function createGrantStore(db, stamp) {
       });
       return true;
     },
-    async registerOrder({uid, course, reference}) {
+    async registerOrder({uid, course, reference, termsVersion}) {
       validOrder(reference, course);
       validUser(uid);
+      if (env.DV_TERMS_VERSION) requireState(termsVersion===env.DV_TERMS_VERSION && /^\d{4}-\d{2}-\d{2}$/.test(termsVersion),'terms-version');
       return db.runTransaction(async tx => {
         const order = db.doc('gliizOrders/'+reference);
         const prior = await tx.get(order);
@@ -56,12 +59,13 @@ export function createGrantStore(db, stamp) {
           requireState(row.uid === uid && row.course === course && row.status === 'pending'
             && profileTime.isEqual(row.profileTime), 'order-conflict');
         } else {
-          tx.create(order, {uid, course, profileTime, status:'pending', createdAt:stamp()});
+          tx.create(order, {uid, course, profileTime, status:'pending', createdAt:stamp(),
+            ...(env.DV_TERMS_VERSION ? {termsVersion,termsAcceptedAt:stamp()} : {})});
         }
         return {status:'registered'};
       });
     },
-    async grantPaid({reference, course, paymentId,eventId}) {
+    async grantPaid({reference, course, paymentId,eventId,completedAt}) {
       validOrder(reference, course);
       requireState(typeof paymentId === 'string' && paymentId.length <= 256
         && paymentId.trim().length && paymentId.trim() === paymentId
@@ -79,22 +83,31 @@ export function createGrantStore(db, stamp) {
         if (receiptDoc.exists) {
           requireState(receiptDoc.data()?.reference === reference && row.status === 'paid'
             && row.paymentHash === paymentHash, 'payment-conflict');
-          return {status:'duplicate'};
+          if(process.env.DV_EMAIL_ENABLED!=='true')return {status:'duplicate'};
+          const profile = await tx.get(db.doc('users/'+row.uid));
+          const existing = receiptDoc.data();
+          return {status:'duplicate', mail:profile.createTime?.isEqual(row.profileTime)
+            ? {email:profile.data()?.email, recordedAt:existing.recordedAt, amount:existing.amount} : null};
         }
         requireState(row.status === 'pending', 'order-conflict');
         const {uid} = row;
-        const {ref, access, profileTime} = await student(tx, db, uid, course);
+        const {ref, access, email, profileTime} = await student(tx, db, uid, course);
         requireState(profileTime.isEqual(row.profileTime), 'profile-changed');
         const updatedAt = stamp();
-        if (!access) tx.create(ref, {userId:uid, courseId:course, status:'active', createdAt:updatedAt, updatedAt});
-        else if (access.status === 'pending') tx.update(ref, {status:'active', updatedAt});
+        // Preserve all previously active historical grants. New purchases
+        // receive an expiry only when this option is deliberately enabled.
+        const term = access?.status === 'active' ? null : annualExpiry(completedAt,env);
+        requireState(term == null || typeof expiryTimestamp === 'function','expiry-config');
+        const expiry = term == null ? {} : {expiresAt:expiryTimestamp(term)};
+        if (!access) tx.create(ref, {userId:uid, courseId:course, status:'active', createdAt:updatedAt, updatedAt,...expiry});
+        else if (access.status === 'pending') tx.update(ref, {status:'active', updatedAt,...expiry});
         const status = access?.status === 'active' ? 'already_active' : 'granted';
         if(event) tx.create(event,{paymentHash,updatedAt});
         // Scoped REST writes monetary amounts as decimal strings.
         tx.create(receipt, {reference, course, uid, status, paymentId, ...(eventId ? {eventId} : {}),
           amount:String(coursePrice(course,process.env)), currency:'XAF', recordedAt:updatedAt});
         tx.update(order, {status:'paid', paymentHash, updatedAt});
-        return {status};
+        return {status,mail:{email, recordedAt:Date.now(), amount:String(coursePrice(course,process.env))}};
       });
     }
   };
@@ -104,19 +117,19 @@ let store;
 async function connect() {
   if (process.env.GLIIZ_BOT_EMAIL || process.env.GLIIZ_BOT_PASSWORD) {
     const {createScoped} = await import('./scoped.mjs');
-    const {db,stamp} = createScoped();
-    return createGrantStore(db,stamp);
+    const {db,stamp,expiryTimestamp} = createScoped();
+    return createGrantStore(db,stamp,{expiryTimestamp});
   }
   const {FIREBASE_PROJECT_ID:projectId, FIREBASE_CLIENT_EMAIL:clientEmail, FIREBASE_PRIVATE_KEY:key} = process.env;
   requireState(projectId && Boolean(clientEmail) === Boolean(key), 'firebase-config');
-  const [{initializeApp,getApps,cert,applicationDefault},{getFirestore,FieldValue}] = await Promise.all([
+  const [{initializeApp,getApps,cert,applicationDefault},{getFirestore,FieldValue,Timestamp}] = await Promise.all([
     import('firebase-admin/app'), import('firebase-admin/firestore')
   ]);
   const name = 'dv-gliiz-orders';
   const app = getApps().find(a => a.name === name) || initializeApp({
     projectId, credential:key ? cert({projectId, clientEmail, privateKey:key.replace(/\\n/g,'\n')}) : applicationDefault()
   }, name);
-  return createGrantStore(getFirestore(app), () => FieldValue.serverTimestamp());
+  return createGrantStore(getFirestore(app), () => FieldValue.serverTimestamp(),{expiryTimestamp:ms=>Timestamp.fromMillis(ms)});
 }
 function getStore() {
   return store ||= connect().catch(error => { store = undefined; throw error; });
@@ -129,6 +142,10 @@ export async function grantPaid(payment) {
     const state=await notifySale(result,payment.course,coursePrice(payment.course,process.env));
     if(state!=='skipped')console.info('WhatsApp payment notification',state);
   }catch{console.warn('WhatsApp payment notification failed')}
-  return result;
+  // A persisted queue accepts new and duplicate delivery callbacks. A failed queue
+  // causes the webhook/reconciler to retry without granting the access twice.
+  // Email acceptance is processed asynchronously; it never delays the grant.
+  await queuePaymentMail(payment,result.mail);
+  return {status:result.status};
  }
 export async function checkStore() { return (await getStore()).checkStore(); }

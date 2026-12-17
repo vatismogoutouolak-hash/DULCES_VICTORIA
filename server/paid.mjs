@@ -27,7 +27,7 @@ export async function delivery(raw,headers,env,grant=grantPaid,now=Date.now()){
     d.status!=='completed'||d.quantity!==1||d.amount!==coursePrice(course,env)||d.currency!=='XAF'||
     typeof d.client_reference!=='string'||d.client_reference.startsWith(testPrefix)!==(d.amount===100)||!/^DV-[A-F0-9]{24}$/.test(d.client_reference)) return 422;
   try {
-    await grant({paymentId:d.id,course,reference:d.client_reference,eventId:e.id});
+    await grant({paymentId:d.id,course,reference:d.client_reference,eventId:e.id,...(env.DV_ACCESS_TERM_MONTHS==='12'?{completedAt:d.completed_at}:{})});
     return 204;
   } catch(err) {
     console.error('Gliiz: activation non effectuée',Number.isInteger(err.code)?err.code:'verification');

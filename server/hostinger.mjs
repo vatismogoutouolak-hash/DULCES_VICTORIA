@@ -1,4 +1,5 @@
 import {startReconciliation} from './reconcile.mjs';
+import {startPaymentEmail} from './payment-email.mjs';
 import webhook from './paid.mjs';
 import http from 'node:http';
 import {isIP} from 'node:net';
@@ -13,6 +14,8 @@ import stream from '../api/stream.js';
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 // Public assets and explicitly exported introductory clips only.
 const PUBLIC=new Map([['/','index.html'],['/index.html','index.html'],['/app.js','app.js'],['/opening.js','opening.js'],['/backend.js','backend.js'],['/site-editor.js','site-editor.js'],['/style.css','style.css'],['/robots.txt','robots.txt'],['/cover.webp','cover.webp'],['/cover-mobile.webp','cover-mobile.webp'],['/logo-dulces-victoria.webp','logo-dulces-victoria.webp'],['/icone-dulces-victoria.webp','icone-dulces-victoria.webp']]);
+const PUBLIC_FORMATION = /^\/formation\/(chantilly|creme-au-beurre|gateaux-en-pot|buches-et-biscuits)$/;
+const PUBLIC_GUIDE = /^\/fiches\/fiche-decouverte-(chantilly|creme-au-beurre|gateaux-en-pot|buches-et-biscuits)\.pdf$/;
 const CREATION_PHOTO = /^\/creations\/(?:gateau-(?:00(?:27|28|30|31|36|39|40|41|43|44|45|48)|atelier-piece-florale|noeud-ivoire)|(?:gateau|apercu)-(?:bouquet-rose|licorne-doree|desserts-en-pot|pots-chocolat|piece-florale|ruban-rouge|rose-et-bleu|petites-voitures))\.webp$/;
 const PUBLIC_INTRO = /^\/intros\/(chantilly|creme-au-beurre|gateaux-en-pot)\.mp4$/;
 const LEGACY = new Map([
@@ -22,7 +25,7 @@ const LEGACY = new Map([
   ['/formation-gateaux-en-pot.html','#formation/gateaux-en-pot'],
   ['/formation-buches-et-biscuits.html','#formation/buches-et-biscuits']
 ]);
-const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',txt:'text/plain; charset=utf-8',webp:'image/webp'};
+const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',txt:'text/plain; charset=utf-8',webp:'image/webp',pdf:'application/pdf',xml:'application/xml; charset=utf-8'};
 const API=new Map([
   ['/api/gliiz-webhook',{handler:webhook,limit:180}],
   ['/api/gliiz',{handler:gliiz,limit:30}],
@@ -135,11 +138,13 @@ export function createServer({publicRoot=resolve(ROOT,'public')}={}){
       const intro=PUBLIC_INTRO.exec(path);
       if(intro)return await serveIntro(req,res,intro[1]);
       if(LEGACY.has(path)){res.setHeader('Location', '/' + LEGACY.get(path));return res.status(302).end();}
-      const name=PUBLIC.get(path) ?? (CREATION_PHOTO.test(path) ? path.slice(1) : null);if(!name)return res.status(404).end();
+      const seo=PUBLIC_FORMATION.exec(path);
+      const name=PUBLIC.get(path) ?? (seo ? 'seo/'+seo[1]+'.html' : path==='/sitemap.xml' ? 'seo/sitemap.xml' : (CREATION_PHOTO.test(path) || PUBLIC_GUIDE.test(path)) ? path.slice(1) : null);if(!name)return res.status(404).end();
       const root=await realpath(publicRoot),file=await realpath(resolve(root,name)),rel=relative(root,file);
       if(!rel || rel.startsWith(`..${sep}`)||rel==='..'||isAbsolute(rel))return res.status(404).end();
       const info=await stat(file);if(!info.isFile())return res.status(404).end();
       res.setHeader('Content-Type',TYPES[name.split('.').pop()]||'application/octet-stream');
+      if(PUBLIC_GUIDE.test(path))res.setHeader('Content-Disposition','attachment; filename="'+name.split('/').pop()+'"');
       res.setHeader('Content-Length',info.size);res.setHeader('Cache-Control',name.endsWith('.webp')?'public, max-age=86400':'no-cache');
       if(req.method==='HEAD')return res.end();
       const source=createReadStream(file);res.on('close',()=>source.destroy());source.on('error',()=>res.destroy());source.pipe(res);
@@ -163,6 +168,7 @@ if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url))
   }
   const server=createServer();server.listen(port,host,()=>console.log(`DULCES VICTORIA écoute sur ${host}:${port}`));
   startReconciliation();
+  startPaymentEmail();
   function shutdown(){server.close(()=>process.exit(0));setTimeout(()=>{server.closeAllConnections();process.exit(0);},10000).unref();}
   process.once('SIGTERM',shutdown);process.once('SIGINT',shutdown);
 }

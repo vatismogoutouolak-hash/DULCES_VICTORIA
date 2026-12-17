@@ -11,6 +11,11 @@ import {signPlayback,bindPlaybackSession,validPlaybackSession,getPlaybackPath,au
 const fixture=await mkdtemp(join(tmpdir(),'dulces-hostinger-test-'));
 const publicRoot=join(fixture,'public'),privateRoot=join(fixture,'private');
 await mkdir(publicRoot);await mkdir(privateRoot);
+await mkdir(join(publicRoot,'seo'));await mkdir(join(publicRoot,'fiches'));
+await writeFile(join(publicRoot,'seo','chantilly.html'),'<!doctype html><title>Chantilly</title>');
+await writeFile(join(publicRoot,'seo','sitemap.xml'),'<?xml version="1.0"?><urlset/>');
+await writeFile(join(publicRoot,'fiches','fiche-decouverte-chantilly.pdf'),'%PDF-1.4\nPublic guide');
+await writeFile(join(publicRoot,'fiches','private.pdf'),'NEVER_PUBLIC_TEST_MARKER');
 await writeFile(join(publicRoot,'index.html'),'<!doctype html><title>Test public page</title>');
 await writeFile(join(publicRoot,'style.css'),'body{color:#123}');
 await writeFile(join(fixture,'secret.env'),'NEVER_PUBLIC_TEST_MARKER');
@@ -35,6 +40,11 @@ const previous=Object.fromEntries(envKeys.map(key=>[key,process.env[key]]));
 try {
   envKeys.forEach(key=>delete process.env[key]);
   const home=await request('/');assert.equal(home.status,200);assert.match(home.text,/Test public page/);
+  const publicSeo=await request('/formation/chantilly');assert.equal(publicSeo.status,200);assert.match(publicSeo.text,/Chantilly/);
+  const sitemap=await request('/sitemap.xml');assert.equal(sitemap.status,200);assert.match(sitemap.headers['content-type'],/^application\/xml/);
+  const guide=await request('/fiches/fiche-decouverte-chantilly.pdf');assert.equal(guide.status,200);assert.match(guide.headers['content-type'],/^application\/pdf/);assert.match(guide.headers['content-disposition'],/attachment/);
+  for (const path of ['/seo/chantilly.html','/fiches/private.pdf','/formation/unknown','/fiches/fiche-decouverte-unknown.pdf']) assert.equal((await request(path)).status,404);
+  console.log('PASS: explicit public SEO, sitemap and discovery-guide allowlists.');
   assert.equal(home.headers['x-content-type-options'],'nosniff');
   assert.equal(home.headers['x-frame-options'],'DENY');
   assert.match(home.headers['content-security-policy'],/frame-ancestors 'none'/);
