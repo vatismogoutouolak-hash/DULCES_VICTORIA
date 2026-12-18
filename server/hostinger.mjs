@@ -16,7 +16,7 @@ const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const PUBLIC=new Map([['/','index.html'],['/index.html','index.html'],['/app.js','app.js'],['/opening.js','opening.js'],['/backend.js','backend.js'],['/site-editor.js','site-editor.js'],['/style.css','style.css'],['/robots.txt','robots.txt'],['/cover.webp','cover.webp'],['/cover-mobile.webp','cover-mobile.webp'],['/logo-dulces-victoria.webp','logo-dulces-victoria.webp'],['/icone-dulces-victoria.webp','icone-dulces-victoria.webp']]);
 const PUBLIC_FORMATION = /^\/formation\/(chantilly|creme-au-beurre|gateaux-en-pot|buches-et-biscuits)$/;
 const PUBLIC_GUIDE = /^\/fiches\/fiche-decouverte-(chantilly|creme-au-beurre|gateaux-en-pot|buches-et-biscuits)\.pdf$/;
-const CREATION_PHOTO = /^\/creations\/(?:gateau-(?:00(?:27|28|30|31|36|39|40|41|43|44|45|48)|atelier-piece-florale|noeud-ivoire)|(?:gateau|apercu)-(?:bouquet-rose|licorne-doree|desserts-en-pot|pots-chocolat|piece-florale|ruban-rouge|rose-et-bleu|petites-voitures))\.webp$/;
+const CREATION_PHOTO = /^\/creations\/(?:gateau-(?:00(?:27|28|30|31|36|39|40|41|43|44|45|48)|atelier-piece-florale|noeud-ivoire|stade-blaugrana|mariage-rose-ivoire|parfum-fleuri|licorne-arc-en-ciel|ordinateur|sac-couture|corset-noir-or|anniversaire-cameroun|banque-trompe-oeil|coeur-rose)|(?:gateau|apercu)-(?:bouquet-rose|licorne-doree|desserts-en-pot|pots-chocolat|piece-florale|ruban-rouge|rose-et-bleu|petites-voitures))\.webp$/;
 const PUBLIC_INTRO = /^\/intros\/(chantilly|creme-au-beurre|gateaux-en-pot)\.mp4$/;
 const LEGACY = new Map([
   ['/inscription.html','#inscription'], ['/espace.html','#espace'], ['/administration.html','#admin'],

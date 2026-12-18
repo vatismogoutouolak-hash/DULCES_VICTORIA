@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const source=fs.readFileSync('app.js','utf8');
+const snippet=source.slice(source.indexOf('const creations = ['),source.indexOf('const courseGoals'));
+const {creations,creationCategories,html}=vm.runInNewContext(snippet+'\n;({creations,creationCategories,html:showcase()})',{escape:String});
+const list=creations.map(c=>c[0]),categories=creationCategories.slice(1).flatMap(c=>c[2]);
+assert.equal(list.length,31);assert.equal(new Set(list).size,31);assert.equal(categories.length,31);assert.equal(new Set(categories).size,31);
+assert.deepEqual([...list].sort(),[...categories].sort());
+const lines=[...html.matchAll(/data-gallery-direction="(1|-1)"[\s\S]*?<div class="preview-showcase-track"><div>([\s\S]*?)<\/div><div class="showcase-repeat"/g)];
+assert.equal(lines.length,2);
+const ids=lines.map(l=>[...l[2].matchAll(/data-creation-item="([^"]+)"/g)].map(m=>m[1]));
+assert.deepEqual(lines.map(l=>l[1]),['1','-1']);assert.deepEqual(ids.map(i=>i.length),[16,15]);assert.equal(new Set(ids.flat()).size,31);
+assert.ok(source.includes('direction*Math.min(now-previous,50)*.05'));
+for(const id of list.filter(id=>fs.existsSync('creations/gateau-'+id+'.webp')))assert.ok(fs.statSync('creations/gateau-'+id+'.webp').size>0);
+console.log('PASS: 31 unique creations, 16/15 split, opposing equal speed, no unseen categories.');

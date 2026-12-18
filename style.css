@@ -922,3 +922,11 @@ html.brand-opening-reveal .brand-opening { animation-play-state: running; }
   .seo-landing .official-brand-name { font-size:clamp(.85rem,4vw,1.1rem); }
   .seo-landing .course-intro .actions > a { width:100%; text-align:center; white-space:normal; }
 }
+
+/* Two equal-height galleries with one shared, opposite-direction scroll speed. */
+.showcase-rows { display:grid; gap:clamp(14px,2vw,24px); }
+.showcase-rows .showcase-window { min-width:0; scrollbar-width:none; }
+.showcase-rows .showcase-window::-webkit-scrollbar { display:none; }
+.showcase-rows .preview-showcase-track figure:nth-child(even) { margin-top:0; }
+.showcase-rows .preview-showcase-track img { object-fit:contain; background:#eddee8; }
+.showcase-rows .preview-showcase-track button span { min-height:2.5em; line-height:1.25; }

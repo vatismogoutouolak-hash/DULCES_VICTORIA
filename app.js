@@ -147,7 +147,6 @@ const creations = [
   ["desserts-en-pot", "Assortiment de desserts en pot", "Des desserts individuels aux couches contrastées, présentés en pots transparents.", 940, 948],
   ["pots-chocolat", "Desserts en pot au chocolat", "Des portions individuelles aux nuances chocolat, avec un décor de crème et de miettes.", 899, 1080],
   ["atelier-piece-florale", "Pièce florale en atelier", "Une réalisation Dulces Victoria en atelier, avec des fleurs en relief et un anneau doré.", 808, 1080],
-  ["piece-florale", "Pièce montée à anneau doré", "Des étages blancs ornés de fleurs en relief, séparés par un anneau doré.", 648, 1080],
   ["noeud-ivoire", "Anniversaire perlé", "Un gâteau aux tons nude et ivoire, ponctué de perles et habillé d’un grand nœud.", 988, 917],
   ["ruban-rouge", "Rouge et ruban ivoire", "Un gâteau rouge avec un nœud ivoire, des perles et une inscription dorée.", 742, 1080],
   ["rose-et-bleu", "Baby shower rose et bleu", "Un gâteau de baby shower avec des roses bicolores et un décor sculpté.", 968, 1080],
@@ -164,12 +163,22 @@ const creations = [
   ['0044', 'Bouquet brun et or', 'Un bouquet de roses dans les tons chocolat, avec drapé, petites touches dorées et ruban à la base.', 704, 960],
   ['0045', 'Pièce commémorative', 'Un grand gâteau rectangulaire avec bordure blanche, tricolore et chiffres commémoratifs.', 960, 704],
   ['0048', 'Anniversaire féerique', 'Un gâteau à étages aux couleurs pastel, avec un personnage et un chiffre personnalisable.', 652, 960],
+  ["stade-blaugrana", "Stade de football aux tribunes colorées", "Gâteau sculpté en stade de football, avec tribunes, pelouse et décor aux couleurs blaugrana.", 960, 601],
+  ["mariage-rose-ivoire", "Mariage rose et ivoire", "Pièce montée aux étages ivoire, ornée de roses pâles, de dentelle et de rubans roses.", 578, 960],
+  ["parfum-fleuri", "Parfum fleuri", "Gâteau rectangulaire décoré en flacon de parfum, fleurs multicolores et arabesques ivoire.", 843, 960],
+  ["licorne-arc-en-ciel", "Licorne arc-en-ciel", "Gâteau rose aux crinières pastel, étoiles dorées et arc-en-ciel.", 767, 960],
+  ["ordinateur", "Ordinateur en trompe-l’œil", "Gâteau personnalisé évoquant un ordinateur portable, présenté en emballage cadeau.", 848, 960],
+  ["sac-couture", "Sac couture en trompe-l’œil", "Gâteau à étages inspiré d’un sac de mode, avec motifs bruns et détails dorés.", 676, 960],
+  ["corset-noir-or", "Corset noir et or", "Gâteau sculpté en corset noir, avec rosettes dorées et détails décoratifs.", 809, 902],
+  ["anniversaire-cameroun", "Anniversaire aux couleurs du Cameroun", "Gâteau bleu et tricolore avec le nombre 50, présenté en emballage cadeau.", 639, 960],
+  ["banque-trompe-oeil", "Gâteau sur le thème de la banque", "Création à étages inspirée de l’univers bancaire, avec décor de billets et de cartes.", 943, 960],
+  ["coeur-rose", "Cœur rose à étages", "Gâteau rose en forme de cœur avec bordures cannelées, perles et petits nœuds.", 671, 863],
 ];
 
 const creationCategories = [
   ['all','Toutes'],
-  ['anniversaire','Anniversaires',['bouquet-rose','licorne-doree','noeud-ivoire','ruban-rouge','petites-voitures','0041','0030','0027','0028','0036','0039','0040','0043','0044','0048']],
-  ['mariage','Mariages et cérémonies',['piece-florale','atelier-piece-florale','0031','rose-et-bleu','0045']],
+  ['anniversaire','Anniversaires',['bouquet-rose','licorne-doree','noeud-ivoire','ruban-rouge','petites-voitures','0041','0030','0027','0028','0036','0039','0040','0043','0044','0048','stade-blaugrana','parfum-fleuri','licorne-arc-en-ciel','ordinateur','sac-couture','corset-noir-or','anniversaire-cameroun','banque-trompe-oeil','coeur-rose']],
+  ['mariage','Mariages et cérémonies',['atelier-piece-florale','0031','rose-et-bleu','0045','mariage-rose-ivoire']],
   ['desserts','Desserts en pot',['desserts-en-pot','pots-chocolat']]
 ];
 
@@ -223,21 +232,32 @@ function pastryGallery(headingTag = 'h2'){
 }
 
 function showcase() {
-  const thumbnails = new Set(['bouquet-rose','licorne-doree','desserts-en-pot','piece-florale','ruban-rouge','rose-et-bleu','petites-voitures','pots-chocolat']);
-  const tiles = creations.map(([id,name]) => `<figure data-creation-item="${id}">
-    <button type="button" data-creation-preview="${id}">
-      <img src="/creations/${thumbnails.has(id)?'apercu':'gateau'}-${id}.webp" alt="" width="210" height="204" loading="lazy" decoding="async">
-      <span>${escape(name)}</span>
-    </button></figure>`).join('');
+  const thumbnails = new Set(['bouquet-rose','licorne-doree','desserts-en-pot','ruban-rouge','rose-et-bleu','petites-voitures','pots-chocolat']);
+  // Split each category across both rows while keeping the total balanced.
+  const rows=[[],[]];
+  for (const [, ,ids] of creationCategories.slice(1)) {
+    for (const item of creations.filter(([id])=>ids.includes(id))) rows[rows[0].length<=rows[1].length?0:1].push(item);
+  }
+  // Interleave the categories and alternate historic and new photographs.
+  const ordering=new Map(creations.map(([id],i)=>[id,i]));
+  rows.forEach(row=>row.sort((a,b)=>ordering.get(a[0])-ordering.get(b[0])));
+  function line(row,index) {
+    const tiles=row.map(([id,name])=>`<figure data-creation-item="${id}">
+      <button type="button" data-creation-preview="${id}">
+        <img src="/creations/${thumbnails.has(id)?'apercu':'gateau'}-${id}.webp" alt="" width="210" height="204" loading="lazy" decoding="async">
+        <span>${escape(name)}</span>
+      </button></figure>`).join('');
+    return `<div class="showcase-window" data-gallery-direction="${index===0?1:-1}" tabindex="0" aria-label="Photos des créations, ligne ${index+1}">
+      <div class="preview-showcase-track"><div>${tiles}</div><div class="showcase-repeat" aria-hidden="true" data-cms-exclude>${tiles.replaceAll('<button type="button"','<button type="button" tabindex="-1"')}</div></div>
+    </div>`;
+  }
   return `<section class="preview-showcase" aria-labelledby="showcase-title">
     <div class="container showcase-heading head">
       <div><p class="eyebrow">Dulces Victoria</p><h2 id="showcase-title">Nos créations</h2></div>
       <a class="btn outline small" href="#creations">Voir toutes nos créations →</a>
     </div>
     <div class="container">${creationFilters('creations-strip')}</div>
-    <div class="showcase-window" id="creations-strip" tabindex="0" aria-label="Photos des créations">
-      <div class="preview-showcase-track"><div>${tiles}</div><div class="showcase-repeat" aria-hidden="true" data-cms-exclude>${tiles.replaceAll('<button type="button"','<button type="button" tabindex="-1"')}</div></div>
-    </div>
+    <div class="showcase-rows" id="creations-strip">${rows.map(line).join('')}</div>
     <div class="container showcase-controls" data-cms-exclude>
       <button class="btn outline small" type="button" data-gallery-step="-1" aria-controls="creations-strip" aria-label="Créations précédentes">←</button>
       <button class="btn outline small preview-pause" aria-controls="creations-strip" type="button" hidden>Mettre le défilement en pause</button>
@@ -1226,60 +1246,57 @@ let showcaseFrame;
 let accessObserver;
 
 function setupCreationShowcase() {
-  const windowEl = main.querySelector('.showcase-window');
-  if (!windowEl) return;
-  const section=windowEl.closest('.preview-showcase');
+  const windows=[...main.querySelectorAll('.showcase-window')];
+  if (!windows.length) return;
+  const section=windows[0].closest('.preview-showcase');
   const pause=section.querySelector('.preview-pause');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  const repeat=windowEl.querySelector('.showcase-repeat');
-  const first=repeat.previousElementSibling;
   const all=section.querySelector('[data-creation-filter="all"]');
-  let paused=false;
-  let lastAction=-Infinity;
-  let previous=0;
-  let position=0;
-  let priorScroll=0;
+  const rows=windows.map(el=>({el,repeat:el.querySelector('.showcase-repeat'),direction:Number(el.dataset.galleryDirection),position:0,priorScroll:0,initialized:false}));
+  let paused=false, lastAction=-Infinity, previous=0;
   const isLoop=()=>!motion.matches && all.getAttribute('aria-pressed')==='true';
   function step(direction) {
-    const max=windowEl.scrollWidth-windowEl.clientWidth;
-    const offset=windowEl.scrollLeft;
-    const target=direction>0 && offset>=max-3 ? 0 : direction<0 && offset<=3 ? max : offset+direction*windowEl.clientWidth*.75;
-    windowEl.scrollTo({left:target,behavior:motion.matches?'instant':'smooth'});
+    for(const {el} of rows){
+      const max=el.scrollWidth-el.clientWidth,offset=el.scrollLeft;
+      const target=direction>0&&offset>=max-3?0:direction<0&&offset<=3?max:offset+direction*el.clientWidth*.75;
+      el.scrollTo({left:target,behavior:motion.matches?'instant':'smooth'});
+    }
   }
   section.querySelectorAll('[data-gallery-step]').forEach(button=>button.addEventListener('click',()=>{
-    lastAction=performance.now();
-    step(Number(button.dataset.galleryStep));
+    lastAction=performance.now(); step(Number(button.dataset.galleryStep));
   }));
-  for (const type of ['pointerdown','pointerup','pointercancel','wheel','keydown']) {
-    windowEl.addEventListener(type,()=>{lastAction=performance.now();},{passive:true});
-  }
+  for(const {el} of rows) for(const type of ['pointerdown','pointerup','pointercancel','wheel','keydown'])
+    el.addEventListener(type,()=>{lastAction=performance.now();},{passive:true});
+  section.querySelectorAll('[data-creation-filter]').forEach(button=>button.addEventListener('click',()=>{
+    for(const row of rows){row.initialized=false;row.el.scrollLeft=0;}
+    previous=0;
+  }));
   pause.hidden=motion.matches;
   pause.addEventListener('click',()=>{
-    paused=!paused;
-    previous=0;
+    paused=!paused;previous=0;
     pause.textContent=paused?'Reprendre le défilement':'Mettre le défilement en pause';
   });
   function frame(now) {
-    if (isLoop() && !paused && !document.hidden && !modal.open && !windowEl.matches(':focus-within') && now-lastAction>1700) {
-      const current=windowEl.scrollLeft;
-      const loopWidth=repeat.offsetLeft-first.offsetLeft;
-      if (!previous || current!==priorScroll) position=current;
-      if (previous && loopWidth>0) {
-        position=(position+Math.min(now-previous,50)*.05)%loopWidth;
-        windowEl.scrollLeft=position;
+    if (isLoop() && !paused && !document.hidden && !modal.open && !windows.some(el=>el.matches(':focus-within')) && now-lastAction>1700) {
+      for(const row of rows){
+        const {el,repeat,direction}=row,first=repeat.previousElementSibling;
+        const loopWidth=repeat.offsetLeft-first.offsetLeft;
+        if(loopWidth<=el.clientWidth)continue;
+        if(!row.initialized){row.position=direction<0?loopWidth:0;row.initialized=true;el.scrollLeft=row.position;}
+        else if(el.scrollLeft!==row.priorScroll)row.position=el.scrollLeft;
+        if(previous){row.position=((row.position+direction*Math.min(now-previous,50)*.05)%loopWidth+loopWidth)%loopWidth;el.scrollLeft=row.position;}
+        row.priorScroll=el.scrollLeft;
       }
-      priorScroll=windowEl.scrollLeft;
       previous=now;
     } else previous=0;
     showcaseFrame=requestAnimationFrame(frame);
   }
-  if (!('IntersectionObserver' in window)) { showcaseFrame=requestAnimationFrame(frame);return; }
+  if(!('IntersectionObserver' in window)){showcaseFrame=requestAnimationFrame(frame);return;}
   showcaseObserver=new IntersectionObserver(([entry])=>{
-    cancelAnimationFrame(showcaseFrame);
-    previous=0;
-    if (entry.isIntersecting) showcaseFrame=requestAnimationFrame(frame);
-  },{threshold:.15});
-  showcaseObserver.observe(windowEl);
+    cancelAnimationFrame(showcaseFrame);previous=0;
+    if(entry.isIntersecting)showcaseFrame=requestAnimationFrame(frame);
+  },{threshold:.05});
+  showcaseObserver.observe(section);
 }
 
 function setupMobileCourseAccess() {
@@ -1304,6 +1321,7 @@ main.addEventListener('click',event=>{
     filterButton.parentElement.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed', String(button===filterButton)));
     target.querySelectorAll('[data-creation-item]').forEach(item=>{item.hidden=Boolean(ids && !ids.includes(item.dataset.creationItem));});
     target.scrollLeft=0;
+    target.querySelectorAll('.showcase-window').forEach(el=>{el.scrollLeft=0;});
     return;
   }
   const galleryButton=event.target.closest('[data-creation-preview]');
