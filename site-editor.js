@@ -1,5 +1,5 @@
-const themeLabels = { cocoa: 'Cacao', terra: 'Accent', cream: 'Fond', ink: 'Texte' };
-const themeDefaults = { cocoa: '#45162f', terra: '#8e255e', cream: '#fcf5f9', ink: '#3d1830' };
+const themeLabels = { cocoa: 'Graphite', terra: 'Accent', cream: 'Fond', ink: 'Texte' };
+const themeDefaults = { cocoa: '#352735', terra: '#a81f74', cream: '#fff5fb', ink: '#352735' };
 const officialLogo = '/logo-dulces-victoria.webp';
 const pages = { home: 'accueil', student: 'espace', admin: 'admin' };
 const own = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);

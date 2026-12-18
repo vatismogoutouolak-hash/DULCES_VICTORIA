@@ -11,7 +11,7 @@ function sign(raw,t=ts){
 const calls=[];
 const grant=async p=>calls.push(p);
 for(const [course,url] of Object.entries(hosted)){
-  const d={id:'payment-'+course,product_id:url.split('/').pop(),client_reference:'DV-F'+randomBytes(12).toString('hex').toUpperCase().slice(1),amount:19990,quantity:1,currency:'XAF',status:'completed'};
+  const d={id:'payment-'+course,product_id:url.split('/').pop(),client_reference:'DV-F'+randomBytes(12).toString('hex').toUpperCase().slice(1),amount:course==='chantilly'?19990:9990,quantity:1,currency:'XAF',status:'completed'};
   const event={event:'merchant.payment.completed',id:'event-'+course,project_id:env.GLIIZ_MERCHANT_PROJECT,data:d};
   const raw=Buffer.from(JSON.stringify(event));
   const test=(body,headers=sign(body))=>delivery(body,headers,env,grant,now);
@@ -27,7 +27,7 @@ for(const [course,url] of Object.entries(hosted)){
   assert.equal(await checkTrial({client_reference:testRef},env),422);
   assert.equal(await checkTrial({}),course==='chantilly'?422:204);
   assert.equal(await test(raw),204);
-  assert.deepEqual(calls.at(-1),{paymentId:d.id,reference:d.client_reference,eventId:event.id,course});
+  assert.deepEqual(calls.at(-1),{paymentId:d.id,reference:d.client_reference,eventId:event.id,course,amount:d.amount});
   assert.equal(await test(raw,{}),401);
   assert.equal(await test(raw,sign(raw,String(Number(ts)-310))),401);
   assert.equal(await test(Buffer.concat([raw,Buffer.from(' ')]),sign(raw)),401);

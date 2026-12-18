@@ -10,7 +10,7 @@ async function run(change){
 for(const change of [{id:'bad'},{currency:'USD'},{amount:1},{quantity:2},{status:'pending'},{client_reference:'DV-100FA0'+'B'.repeat(18)},{product_id:'bad'}])await run(change);
 assert.equal(calls.length,0);
 await run({});await run({});
-assert.deepEqual(calls,[{course:'chantilly',reference:sale.client_reference,paymentId:sale.id}]);
+assert.deepEqual(calls,[{course:'chantilly',reference:sale.client_reference,paymentId:sale.id,amount:100}]);
 
 
 const now=Date.parse('2026-12-17T18:20:00Z');

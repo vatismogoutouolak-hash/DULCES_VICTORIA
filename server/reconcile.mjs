@@ -1,4 +1,4 @@
-import {hosted,coursePrice,testPrefix} from './gliiz.mjs';
+import {hosted,validPaymentAmount,testPrefix} from './gliiz.mjs';
 import {grantPaid} from './grants.mjs';
 import {enabled} from './paid.mjs';
 
@@ -16,8 +16,8 @@ export function matchPayment(d,env){
   if(!d||typeof d.id!=='string'||!/^[-\w]{1,128}$/.test(d.id)||d.status!=='completed'||!d.completed_at||
      d.currency!=='XAF'||d.quantity!==1||typeof d.client_reference!=='string'||!/^DV-[A-F0-9]{24}$/.test(d.client_reference))return;
   const course=Object.keys(hosted).find(k=>hosted[k].split('/').pop()===d.product_id);
-  if(!course||d.amount!==coursePrice(course,env)||d.client_reference.startsWith(testPrefix)!==(d.amount===100))return;
-  return {course,reference:d.client_reference,paymentId:d.id,...(env.DV_ACCESS_TERM_MONTHS==='12'?{completedAt:d.completed_at}:{})};
+  if(!course||!validPaymentAmount(course,d.amount,env)||d.client_reference.startsWith(testPrefix)!==(d.amount===100))return;
+  return {course,reference:d.client_reference,paymentId:d.id,amount:d.amount,...(env.DV_ACCESS_TERM_MONTHS==='12'?{completedAt:d.completed_at}:{})};
 }
 export async function reconcile(env,read,grant=grantPaid,seen=new Set()){
   const {payments}=await read('merchant-payments?status=completed');

@@ -96,5 +96,9 @@ const older=fixture(policy);
 await older.registerOrder({...order,termsVersion:'2026-12-17'});
 await older.grantPaid({...payment,completedAt:'2025-12-31T15:00:00Z'});
 assert.equal(older.rows.get(path).expiresAt,undefined);
+const lifetime=fixture({...policy,env:{...policy.env,DV_TERMS_VERSION:'2026-12-18'}});
+await lifetime.registerOrder({...order,termsVersion:'2026-12-18'});
+await lifetime.grantPaid({...payment,amount:100});
+assert.equal(lifetime.rows.get(path).expiresAt,undefined);
 console.log('PASS: simulated Firestore grants, mapping, idempotency, revocation, suspension, expiry, consent and replay.');
 

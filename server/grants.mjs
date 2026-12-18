@@ -65,7 +65,7 @@ export function createGrantStore(db, stamp, {expiryTimestamp,env=process.env}={}
         return {status:'registered'};
       });
     },
-    async grantPaid({reference, course, paymentId,eventId,completedAt}) {
+    async grantPaid({reference, course, paymentId,eventId,completedAt,amount}) {
       validOrder(reference, course);
       requireState(typeof paymentId === 'string' && paymentId.length <= 256
         && paymentId.trim().length && paymentId.trim() === paymentId
@@ -96,7 +96,7 @@ export function createGrantStore(db, stamp, {expiryTimestamp,env=process.env}={}
         const updatedAt = stamp();
         // Preserve all previously active historical grants. New purchases
         // receive an expiry only when this option is deliberately enabled.
-        const term = access?.status === 'active' ? null : annualExpiry(completedAt,env);
+        const term = access?.status === 'active' || row.termsVersion === '2026-12-18' ? null : annualExpiry(completedAt,env);
         requireState(term == null || typeof expiryTimestamp === 'function','expiry-config');
         const expiry = term == null ? {} : {expiresAt:expiryTimestamp(term)};
         if (!access) tx.create(ref, {userId:uid, courseId:course, status:'active', createdAt:updatedAt, updatedAt,...expiry});
@@ -105,9 +105,9 @@ export function createGrantStore(db, stamp, {expiryTimestamp,env=process.env}={}
         if(event) tx.create(event,{paymentHash,updatedAt});
         // Scoped REST writes monetary amounts as decimal strings.
         tx.create(receipt, {reference, course, uid, status, paymentId, ...(eventId ? {eventId} : {}),
-          amount:String(coursePrice(course,process.env)), currency:'XAF', recordedAt:updatedAt});
+          amount:String(amount ?? coursePrice(course,env)), currency:'XAF', recordedAt:updatedAt});
         tx.update(order, {status:'paid', paymentHash, updatedAt});
-        return {status,mail:{email, recordedAt:Date.now(), amount:String(coursePrice(course,process.env))}};
+        return {status,mail:{email, recordedAt:Date.now(), amount:String(amount ?? coursePrice(course,env))}};
       });
     }
   };
@@ -139,7 +139,7 @@ export async function grantPaid(payment) {
   const result=await (await getStore()).grantPaid(payment);
   // Only after Firestore commits, never during a transaction retry.
   try {
-    const state=await notifySale(result,payment.course,coursePrice(payment.course,process.env));
+    const state=await notifySale(result,payment.course,payment.amount ?? coursePrice(payment.course,process.env));
     if(state!=='skipped')console.info('WhatsApp payment notification',state);
   }catch{console.warn('WhatsApp payment notification failed')}
   // A persisted queue accepts new and duplicate delivery callbacks. A failed queue

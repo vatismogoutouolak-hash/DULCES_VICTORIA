@@ -7,8 +7,10 @@ const catalog={products:[product],payment_collection_active:true,hosted_checkout
 const mock=async url=>Response.json(url.endsWith('/me')?{project:{id:'test'}}:catalog);
 for(const course of ['chantilly','creme-au-beurre','gateaux-en-pot','buches-et-biscuits']){
   env['GLIIZ_PRODUCT_'+course.replaceAll('-','_').toUpperCase()]=id;
-  assert.deepEqual(await checkout(course,env,mock),{price:19990,currency:'XAF',buy_url:product.buy_url});
+  product.price=course==='chantilly'?19990:9990;
+  assert.deepEqual(await checkout(course,env,mock),{price:product.price,currency:'XAF',buy_url:product.buy_url});
 }
+product.price=19990;
 await assert.rejects(checkout('chantilly',{},mock));
 await assert.rejects(checkout('chantilly',{...env,GLIIZ_PROJECT_ID:'other'},mock));
 await assert.rejects(checkout('chantilly',env,async()=>new Response('',{status:401})));
@@ -68,7 +70,7 @@ const local={FIREBASE_PROJECT_ID:'dulces-victoria-7cf8f'};
 const links=new Set();
 for (const slug of ['chantilly','creme-au-beurre','gateaux-en-pot','buches-et-biscuits']){
   const offer=await checkout(slug,local);
-  assert.equal(offer.price,19990);
+  assert.equal(offer.price,slug==='chantilly'?19990:9990);
   assert.match(offer.buy_url,/^https:\/\/www\.gliiz\.com\/buy\/[a-f0-9-]{36}$/);
   links.add(offer.buy_url);
 }
@@ -104,8 +106,9 @@ const trial={...local,DV_CHANTILLY_TEST:'true',GLIIZ_AUTO:'true'};
 assert.equal((await checkout('chantilly',trial)).price,100);
 assert.equal((await checkout('chantilly',{...trial,GLIIZ_AUTO:'false'})).price,19990);
 assert.equal((await checkout('chantilly',{...trial,DV_CHANTILLY_TEST:'false'})).price,19990);
-assert.equal((await checkout('gateaux-en-pot',trial)).price,19990);
+assert.equal((await checkout('gateaux-en-pot',trial)).price,9990);
 const trialRef=await enrollmentReference(headers,'chantilly',trial,firestore);
 assert.match(trialRef,/^DV-100FA0[A-F0-9]{18}$/);
 assert.notEqual(studentRef,trialRef);
 assert.equal(trialRef,await enrollmentReference(headers,'chantilly',trial,firestore,true));
+

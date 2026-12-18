@@ -24,7 +24,7 @@ function settings(env){
     clientId:DV_GMAIL_CLIENT_ID,clientSecret:DV_GMAIL_CLIENT_SECRET,refreshToken:DV_GMAIL_REFRESH_TOKEN};
 }
 const validJob=j=>j&&emailOK(j.to)&&typeof j.course==='string'&&Object.hasOwn(courseNames,j.course)&&
-  /^(100|19990)$/.test(String(j.amount))&&/^DV-[A-F0-9]{24}$/.test(j.reference)&&
+  /^(100|9990|19990)$/.test(String(j.amount))&&/^DV-[A-F0-9]{24}$/.test(j.reference)&&
   ['student','admin'].includes(j.role)&&['pending','sent'].includes(j.status)&&
   Number.isSafeInteger(j.attempts)&&j.attempts>=0&&Number.isFinite(j.nextAt);
 async function update(path,job){
@@ -38,7 +38,7 @@ export async function queuePaymentMail(payment,mail,env=process.env){
   const time=dateMillis(mail.recordedAt);
   // No email blasts for historical payments on activation.
   if(!Number.isFinite(time)||time<config.since)return 'skipped';
-  if(!Object.hasOwn(courseNames,payment.course)||! /^(100|19990)$/.test(String(mail.amount))||
+  if(!Object.hasOwn(courseNames,payment.course)||! /^(100|9990|19990)$/.test(String(mail.amount))||
      !/^DV-[A-F0-9]{24}$/.test(payment.reference))throw Error('email-payment-invalid');
   await mkdir(config.dir,{recursive:true,mode:0o700});
   for(const [role,to] of [['student',mail.email],...config.admins.map(to=>['admin',to])]){
@@ -61,7 +61,7 @@ function rawMail(job,from,messageId){
   const name=courseNames[job.course];
   const subject=job.role==='student'?'Dulces Victoria — accès à votre formation confirmé':'Dulces Victoria — nouveau paiement confirmé';
   const body=job.role==='student'
-    ? `Bonjour,\n\nVotre paiement de ${job.amount} FCFA pour la formation « ${name} » a été confirmé. Votre accès a été activé.\n\nRéférence : ${job.reference}\nVotre espace : https://dulesvictoria.tech/#espace\n\nMerci,\nDulces Victoria`
+    ? `Bonjour,\n\nVotre paiement de ${job.amount} FCFA pour la formation « ${name} » a été confirmé. Votre accès a été activé.\n\nRéférence : ${job.reference}\nAccéder à ma formation : https://dulesvictoria.tech/#espace/${job.course}\n\nMerci,\nDulces Victoria`
     : `Un paiement de ${job.amount} FCFA pour « ${name} » a été confirmé et l’accès traité.\nRéférence : ${job.reference}\nConsultez le tableau de bord : https://dulesvictoria.tech/#admin`;
   return Buffer.from([`From: Dulces Victoria <${from}>`,`To: ${job.to}`,`Subject: ${encode(subject)}`,
     `Message-ID: <${messageId}@dulesvictoria.tech>`,'MIME-Version: 1.0','Content-Type: text/plain; charset=UTF-8',

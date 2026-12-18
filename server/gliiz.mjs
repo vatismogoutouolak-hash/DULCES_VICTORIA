@@ -14,7 +14,11 @@ const courses = new Set(['chantilly','creme-au-beurre','gateaux-en-pot','buches-
 export const knownCourse = course => courses.has(course);
 
 export function coursePrice(course,env) {
-  return course==='chantilly' && env.GLIIZ_AUTO==='true' && env.DV_CHANTILLY_TEST==='true' ? 100 : 19990;
+  return course==='chantilly' ? (env.GLIIZ_AUTO==='true' && env.DV_CHANTILLY_TEST==='true' ? 100 : 19990) : 9990;
+}
+// Historical higher-price receipts remain valid, and retain their actual paid amount.
+export function validPaymentAmount(course,amount,env) {
+  return amount===coursePrice(course,env) || (course!=='chantilly' && knownCourse(course) && amount===19990);
 }
 export const testPrefix='DV-100FA0';
 
@@ -95,3 +99,4 @@ export async function enrollmentReference(headers, course, env, request, lookup=
   const refs = await enrollmentReferences(headers, course, env, request, lookup);
   return lookup && legacy ? refs.legacyReference : refs.reference;
 }
+
