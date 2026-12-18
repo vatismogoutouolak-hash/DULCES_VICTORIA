@@ -991,3 +991,8 @@ header { background:#fffafd; }
   .founder-photo { width:min(100%,440px); margin:auto; }
   .founder-photo img { height:clamp(330px,95vw,480px); }
 }
+
+.brand-opening { background:radial-gradient(ellipse at center,#ffe5f4 0%,#f9a4d6 56%,#e964b1 100%); color:#6d164b; }
+.opening-signature { color:#6d164b; }
+.opening-orbit { border-top-color:#b78a3c; border-right-color:#c13a84; }
+.opening-skip { background:#fff6fb; color:#7d2155; border-color:#dc9bc3; }

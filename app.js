@@ -288,8 +288,8 @@ function home(){
   const reviews=courses.flatMap(course=>readStudentReviews(courseReviewData(course).reviews).slice(0,2).map(review=>({...review,course})));
   return `<section class="cover-hero" aria-labelledby="cover-title">
     <picture class="cover-image">
-      <source media="(max-width: 700px)" srcset="/cover-mobile.webp">
-      <img src="/cover.webp" alt="Gâteau à deux étages en forme de cœur, décoré de chantilly rose" width="671" height="863" fetchpriority="high">
+      <source media="(max-width: 700px)" srcset="/cover-mobile.webp?v=rose-20261218">
+      <img src="/cover.webp?v=rose-20261218" alt="Gâteau à deux étages en forme de cœur, décoré de chantilly rose" width="671" height="863" fetchpriority="high">
     </picture>
     <div class="container cover-content">
       <p class="eyebrow">Dulces Victoria · Guinée équatoriale</p>
