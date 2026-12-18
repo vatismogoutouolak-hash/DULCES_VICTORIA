@@ -996,3 +996,9 @@ header { background:#fffafd; }
 .opening-signature { color:#6d164b; }
 .opening-orbit { border-top-color:#b78a3c; border-right-color:#c13a84; }
 .opening-skip { background:#fff6fb; color:#7d2155; border-color:#dc9bc3; }
+
+/* Galerie sans légendes visibles. Le bouton reste nommé pour les lecteurs d’écran. */
+.showcase-rows .preview-showcase-track button img { display:block; }
+
+/* Correction de lecture réversible, en attendant la transcodification des sources. */
+.course-preview-video, .video-frame video { filter:brightness(1.12) contrast(1.025) saturate(1.025); }

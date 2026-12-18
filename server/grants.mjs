@@ -48,7 +48,7 @@ export function createGrantStore(db, stamp, {expiryTimestamp,env=process.env}={}
     async registerOrder({uid, course, reference, termsVersion}) {
       validOrder(reference, course);
       validUser(uid);
-      if (env.DV_TERMS_VERSION) requireState(termsVersion===env.DV_TERMS_VERSION && /^\d{4}-\d{2}-\d{2}$/.test(termsVersion),'terms-version');
+      if (env.DV_TERMS_VERSION) requireState(termsVersion===env.DV_TERMS_VERSION && /^\d{4}-\d{2}-\d{2}(?:-v\d+)?$/.test(termsVersion),'terms-version');
       return db.runTransaction(async tx => {
         const order = db.doc('gliizOrders/'+reference);
         const prior = await tx.get(order);
@@ -60,7 +60,7 @@ export function createGrantStore(db, stamp, {expiryTimestamp,env=process.env}={}
             && profileTime.isEqual(row.profileTime), 'order-conflict');
         } else {
           tx.create(order, {uid, course, profileTime, status:'pending', createdAt:stamp(),
-            ...(env.DV_TERMS_VERSION ? {termsVersion,termsAcceptedAt:stamp()} : {})});
+            ...((env.DV_TERMS_VERSION || termsVersion === '2026-12-18-v2') ? {termsVersion,termsAcceptedAt:stamp()} : {})});
         }
         return {status:'registered'};
       });
@@ -96,7 +96,8 @@ export function createGrantStore(db, stamp, {expiryTimestamp,env=process.env}={}
         const updatedAt = stamp();
         // Preserve all previously active historical grants. New purchases
         // receive an expiry only when this option is deliberately enabled.
-        const term = access?.status === 'active' || row.termsVersion === '2026-12-18' ? null : annualExpiry(completedAt,env);
+        const term = access?.status === 'active' || (row.termsVersion === '2026-12-18' || (!row.termsVersion && env.DV_TERMS_VERSION === '2026-12-18-v2')) ? null : row.termsVersion === '2026-12-18-v2' ? annualExpiry(completedAt,{DV_ACCESS_TERM_MONTHS:'12',DV_ACCESS_TERM_START_AT:'2026-12-18T00:00:00Z'}) : annualExpiry(completedAt,env);
+        requireState(row.termsVersion !== '2026-12-18-v2' || access?.status === 'active' || term != null,'expiry-config');
         requireState(term == null || typeof expiryTimestamp === 'function','expiry-config');
         const expiry = term == null ? {} : {expiresAt:expiryTimestamp(term)};
         if (!access) tx.create(ref, {userId:uid, courseId:course, status:'active', createdAt:updatedAt, updatedAt,...expiry});

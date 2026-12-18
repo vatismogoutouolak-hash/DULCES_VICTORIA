@@ -261,6 +261,14 @@ export async function adminGetData() {
     courses: allowedCourses.map(id => ({ id }))
   };
 }
+// New manual authorizations receive a year of access. Do not shorten active historical rights.
+function adminAnnualExpiry(db) {
+  const d = new Date(), day = d.getUTCDate();
+  d.setUTCDate(1); d.setUTCFullYear(d.getUTCFullYear()+1);
+  d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate()));
+  return db.Timestamp.fromDate(d);
+}
+
 export async function adminUpdateEnrollment(id, status, catalog) {
   if (!['active','revoked'].includes(status)) throw new Error('Statut invalide.');
   const s = await adminServices();
@@ -285,7 +293,7 @@ export async function adminUpdateEnrollment(id, status, catalog) {
         throw Object.assign(new Error('Profil inactif'), {code:'student-inactive'});
       }
     }
-    if (enrollment.status !== status) tx.update(ref, {status, updatedAt:s.db.serverTimestamp()});
+    if (enrollment.status !== status) tx.update(ref, {status, updatedAt:s.db.serverTimestamp(), ...(status === "active" && enrollment.status === "pending" ? {expiresAt:adminAnnualExpiry(s.db)} : {})});
     return status;
   });
 }
@@ -316,9 +324,9 @@ export async function adminGrantEnrollment(uid, courseId, catalog, address) {
     }
     const updatedAt = s.db.serverTimestamp();
     if (!enrollmentDoc.exists()) {
-      transaction.set(enrollment,{userId:uid,courseId,status:'active',createdAt:updatedAt,updatedAt});
+      transaction.set(enrollment,{userId:uid,courseId,status:'active',createdAt:updatedAt,updatedAt,expiresAt:adminAnnualExpiry(s.db)});
     } else if (enrollmentDoc.data()?.status !== 'active') {
-      transaction.update(enrollment,{status:'active',updatedAt});
+      transaction.update(enrollment,{status:'active',updatedAt,...(enrollmentDoc.data()?.status === 'pending' ? {expiresAt:adminAnnualExpiry(s.db)} : {})});
     }
   });
 }
